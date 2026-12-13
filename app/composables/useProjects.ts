@@ -197,11 +197,12 @@ const GROUPS: RawGroup[] = [
 // The one project that is published to a public mod store and shown above the
 // catalog. Facts that never change per language live here; copy is in i18n
 // under `projects.featured`. Version/download counts are deliberately not
-// hard-coded — they would go stale; the Thunderstore page is the live source.
+// hard-coded — they would go stale. `downloadHref` is a same-origin redirect to
+// the latest GitHub release archive (server/routes/downloads/).
 export const FEATURED_MOD = {
-  icon: "/images/projects/increase-difficulty-mod.png",
+  icon: "/images/projects/deep-run-overhaul.png",
   stack: ["C#", "BepInEx", "HarmonyLib", "R.E.P.O."],
-  storeHref: "https://thunderstore.io/c/repo/p/WhitesLove/IncreaseDifficultyMod/",
+  downloadHref: "/downloads/deep-run-overhaul",
   githubHref: "https://github.com/AmoneMisa/Repo-Increase-Difficulty-Mod",
 } as const;
 

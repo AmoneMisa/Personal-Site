@@ -5,8 +5,10 @@ const content = useHomeContent();
 const p = computed(() => content.value.petSection);
 
 const localePath = useLocalePath();
+// Server download redirects (server/routes/downloads/) are not pages, so they
+// must not get a locale prefix.
 function resolveHref(href: string) {
-  return href && href.startsWith("/") ? localePath(href) : href;
+  return href && href.startsWith("/") && !href.startsWith("/downloads/") ? localePath(href) : href;
 }
 function isExternal(href: string | null) {
   return !!href && href.startsWith("http");

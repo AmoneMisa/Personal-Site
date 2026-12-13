@@ -8,7 +8,7 @@ const localePath = useLocalePath();
 // Shared structural data (locale-independent).
 const backendHref = "https://github.com/AmoneMisa/Personal-Site/tree/master/backend";
 const MODS = [
-  { title: "Increase Hard Mod — R.E.P.O.", tech: "C# · BepInEx / HarmonyLib", href: "https://github.com/AmoneMisa/Repo-Increase-Difficulty-Mod" },
+  { title: "DeepRunOverhaul — R.E.P.O.", tech: "C# · BepInEx / HarmonyLib", href: "https://github.com/AmoneMisa/Repo-Increase-Difficulty-Mod" },
   { title: "AutoTranslateTexts", tech: "C# · Skyrim SE/AE", href: "https://github.com/AmoneMisa/AutoTranslateTexts" },
   { title: "FreeFastTravel", tech: "C# · Synthesis / Mutagen", href: "https://github.com/AmoneMisa/FreeFastTravel" },
   { title: "AllBooksHavePerks", tech: "C# · Skyrim SE/AE", href: "https://github.com/AmoneMisa/AllBooksHavePerks" },

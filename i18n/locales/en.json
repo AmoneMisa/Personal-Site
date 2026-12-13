@@ -3025,12 +3025,12 @@
           "href": "https://github.com/AmoneMisa/MediKit"
         },
         {
-          "kind": "Game mod · C# · published on Thunderstore",
-          "title": "Increase Difficulty Mod for R.E.P.O.",
+          "kind": "Game mod · C# · BepInEx",
+          "title": "DeepRunOverhaul for R.E.P.O.",
           "span2": true,
-          "description": "Configurable difficulty, custom weapons and drones, map-specific valuables, Black Market and round stats. Live on Thunderstore for real players.",
-          "linkLabel": "View on Thunderstore",
-          "href": "https://thunderstore.io/c/repo/p/WhitesLove/IncreaseDifficultyMod/"
+          "description": "Difficulty that ramps with depth, per-level modifiers, new monsters, shop upgrades, team ping and round stats. Used by real players.",
+          "linkLabel": "Download latest release",
+          "href": "/downloads/deep-run-overhaul"
         },
         {
           "kind": "Mobile · React Native + TypeScript",
@@ -3281,19 +3281,18 @@
     "backHome": "Back to home",
     "featured": {
       "eyebrow": "published · shipped to players",
-      "title": "Increase Difficulty Mod",
+      "title": "DeepRunOverhaul",
       "game": "for R.E.P.O.",
-      "lead": "A mod for the co-op horror game R.E.P.O. that I built and published on Thunderstore, where players install it through mod managers. Not a demo — real users, real versions, real bug reports.",
+      "lead": "A mod for the co-op horror game R.E.P.O. that I built and maintain. Not a demo — real players, real versions, real bug reports.",
       "points": [
-        "Configurable difficulty with enemy scaling by run progress",
-        "Spritz tranquilizer, custom weapons and drones, upgrades",
-        "Map-specific valuables with physics and explosions",
-        "Black Market and round statistics",
-        "Full English and Russian localisation"
+        "Difficulty that ramps the deeper the run goes",
+        "Random per-level modifiers",
+        "New monsters with perks and HUD statuses",
+        "Custom shop upgrades and a team ping system",
+        "Round results board and lobby quality-of-life"
       ],
-      "store": "View on Thunderstore",
-      "source": "Source on GitHub",
-      "badge": "Live on Thunderstore"
+      "download": "Download latest release",
+      "source": "Source on GitHub"
     },
     "names": {
       "whiteslove": "WhitesLove — services",

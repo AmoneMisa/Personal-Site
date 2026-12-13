@@ -9,9 +9,8 @@ const featured = computed(() => ({
   title: t("projects.featured.title"),
   game: t("projects.featured.game"),
   lead: t("projects.featured.lead"),
-  store: t("projects.featured.store"),
+  download: t("projects.featured.download"),
   source: t("projects.featured.source"),
-  badge: t("projects.featured.badge"),
   points: (tm("projects.featured.points") as unknown[]).map((p) => rt(p as string)),
 }));
 const localePath = useLocalePath();
@@ -72,8 +71,8 @@ useHead(() => ({
               description: featured.value.lead,
               applicationCategory: "GameApplication",
               operatingSystem: "Windows",
-              url: featured.value.storeHref,
-              downloadUrl: featured.value.storeHref,
+              url: featured.value.githubHref,
+              downloadUrl: `${SITE_URL}${featured.value.downloadHref}`,
               sameAs: featured.value.githubHref,
               image: `${SITE_URL}${featured.value.icon}`,
               author: { "@type": "Person", name: "Marharyta Kubai" },
@@ -117,17 +116,14 @@ useHead(() => ({
               class="projects-page__featured-icon"
               :src="featured.icon"
               :alt="`${featured.title} ${featured.game}`"
-              width="128"
-              height="128"
+              width="72"
+              height="72"
               loading="eager"
           />
           <div class="projects-page__featured-body">
-            <div class="projects-page__featured-badge mono">
-              <span class="projects-page__featured-dot" />{{ featured.badge }}
-            </div>
-            <h2 class="projects-page__featured-title">
+            <h3 class="projects-page__featured-title">
               {{ featured.title }} <span class="projects-page__featured-game">{{ featured.game }}</span>
-            </h2>
+            </h3>
             <div class="projects-page__tags">
               <span v-for="tag in featured.stack" :key="tag" class="projects-page__tag mono">{{ tag }}</span>
             </div>
@@ -137,11 +133,11 @@ useHead(() => ({
             </ul>
             <div class="projects-page__actions">
               <a
-                  class="projects-page__link projects-page__link_accent mono"
-                  :href="featured.storeHref"
-                  target="_blank"
-                  rel="noopener noreferrer"
-              >{{ featured.store }} →</a>
+                  class="projects-page__link mono"
+                  :href="featured.downloadHref"
+                  rel="nofollow"
+                  download
+              >{{ featured.download }} ↓</a>
               <a
                   class="projects-page__link mono"
                   :href="featured.githubHref"
@@ -222,42 +218,26 @@ useHead(() => ({
 }
 .projects-page__featured {
   display: flex;
-  gap: 32px;
+  gap: 20px;
   align-items: flex-start;
-  padding: 32px;
-  background: var(--bg-deep);
-  border: 1px solid var(--accent-pink);
+  padding: 20px;
+  border: 1px solid var(--line);
   border-radius: 4px;
 }
 .projects-page__featured-icon {
-  width: 128px;
-  height: 128px;
+  width: 72px;
+  height: 72px;
   flex: none;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid var(--line);
 }
 .projects-page__featured-body {
   min-width: 0;
 }
-.projects-page__featured-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--accent-pink);
-  margin-bottom: 12px;
-}
-.projects-page__featured-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-pink);
-}
 .projects-page__featured-title {
-  font-size: clamp(22px, 3.5vw, 30px);
+  font-size: 17px;
   font-weight: 500;
-  letter-spacing: -0.01em;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .projects-page__featured-game {
   color: var(--text-muted);
@@ -265,16 +245,16 @@ useHead(() => ({
 }
 .projects-page__featured-lead {
   color: var(--text-muted);
-  font-size: 14.5px;
-  line-height: 1.65;
+  font-size: 13.5px;
+  line-height: 1.6;
   max-width: 680px;
 }
 .projects-page__featured-points {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   padding-left: 18px;
   color: var(--text-muted);
-  font-size: 13.5px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.6;
 }
 .projects-page__group-title {
   font-size: 22px;
@@ -356,12 +336,12 @@ a.projects-page__link:hover {
   }
   .projects-page__featured {
     flex-direction: column;
-    padding: 22px;
-    gap: 20px;
+    padding: 18px;
+    gap: 14px;
   }
   .projects-page__featured-icon {
-    width: 96px;
-    height: 96px;
+    width: 56px;
+    height: 56px;
   }
 }
 </style>
