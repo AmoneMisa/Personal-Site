@@ -346,13 +346,6 @@ function onZoneSelect({ kind, name }: { kind: "district" | "microdistrict" | "qu
   scheduleLoad(0);
 }
 
-/** Zoom-driven auto city selection from FlatMap; clearing (name === "") only
- *  ever undoes what the map itself set, never a manual dropdown pick. */
-function onCitySelect(name: string) {
-  citySel.value = name || ANY_SELECT_VALUE;
-  scheduleLoad(0);
-}
-
 /** Metro is multi-select: a click adds or removes one station. */
 function onMetroToggle(name: string) {
   if (!name) return;
@@ -531,6 +524,7 @@ const activeFilterChips = useFlatFilterChips({
   t,
   filters: flatFilters,
   zoneLabel: (value) => zoneLabel(value),
+  cityLabel: (value) => labelFor(value, "city"),
   itemLabel: (group, value) => {
     const items = { dealType: dealTypeItems, propertyType: propertyTypeItems, agency: agencyItems, audience: audienceItems, nearbyKind: nearbyKindItems }[group].value;
     return items.find((item) => item.value === value)?.label ?? value;
@@ -1235,8 +1229,6 @@ watch(
       scheduleQuerySync(isFeedCached(currentFeedParams()) ? 0 : undefined);
     },
 );
-watch(city, () => { if (restoring.value) return; region.value = ""; district.value = ""; microdistrict.value = ""; quartal.value = ""; mapArea.value = ""; metro.value = []; query.value = ""; });
-watch(countries, () => { if (restoring.value) return; region.value = ""; district.value = ""; microdistrict.value = ""; quartal.value = ""; mapArea.value = ""; metro.value = []; city.value = ""; query.value = ""; });
 onBeforeUnmount(() => { modalOpen.value = false; lightboxOpen.value = false; releaseStuckScrollLock(); if (loadTimer) clearTimeout(loadTimer); if (sharedListingTimer) clearTimeout(sharedListingTimer); cancelTranslation(); });
 </script>
 
@@ -1366,7 +1358,7 @@ onBeforeUnmount(() => { modalOpen.value = false; lightboxOpen.value = false; rel
     <div v-if="view === 'active' && !failed" class="flats__stats-slot">
       <FlatsStatsPanel v-if="statistics" :statistics="statistics" :selected-city="city" :display-currency="displayCurrency" :convert="convert" :location-label="(value, kind) => labelFor(value, kind)" />
     </div>
-<section class="flats__map-wrap"><client-only><flat-map :points="mapPoints" :feed-mode="view === 'active' ? 'search' : 'collection'" :excluded-ids="view === 'active' ? [...hiddenIds] : []" :radius-center="radiusCenter" :radius-m="radiusM" @radius-center-change="onWorkPointChange" @radius-change="onWorkRadiusChange" :draw-label="t('drawArea')" :done-label="t('done')" :clear-label="t('clearArea')" :draw-hint="t('drawHint')" :expand-label="t('mapExpand')" :collapse-label="t('mapCollapse')" :scroll-hint-label="t('mapScrollHint')" :district-zones="districtZones" :microdistrict-markers="microdistrictMarkers" :quartal-markers="quartalMarkers" :metro-stations="metroStations" :university-zones="universityZones" :shopping-mall-zones="shoppingMallZones" :park-zones="parkZones" :area-zones="areaZones" :city-zone="cityZone" :selected-region="region" :selected-district="district" :selected-microdistrict="microdistrict" :selected-quartal="quartal" :selected-area="mapArea" :selected-metros="metro" :selected-metro-radius-m="metroMaxM" :metro-bearing-from="metroBearingFrom" :metro-bearing-to="metroBearingTo" :metro-radius-handle-label="t('metroRadiusHandle')" :metro-arc-handle-label="t('metroArcHandle')" :fit-results-label="t('mapFitResults')" :view-filter="viewFilter" :districts-label="t('districtsLayer')" :microdistricts-label="t('microdistrictsLayer')" :quartals-label="t('quartalsLayer')" :metro-label="t('metro')" :universities-label="t('universitiesLayer')" :shopping-malls-label="t('shoppingMallsLayer')" :parks-label="t('parksLayer')" :areas-label="t('areasLayer')" :city-label="t('cityLayer')" @select="openById" @area-change="drawnArea = $event" @bounds-change="viewBounds = $event" @zone-select="onZoneSelect" @city-select="onCitySelect" @metro-toggle="onMetroToggle" @metro-shape="onMetroShape" /></client-only></section>
+<section class="flats__map-wrap"><client-only><flat-map :points="mapPoints" :feed-mode="view === 'active' ? 'search' : 'collection'" :excluded-ids="view === 'active' ? [...hiddenIds] : []" :radius-center="radiusCenter" :radius-m="radiusM" @radius-center-change="onWorkPointChange" @radius-change="onWorkRadiusChange" :draw-label="t('drawArea')" :done-label="t('done')" :clear-label="t('clearArea')" :draw-hint="t('drawHint')" :expand-label="t('mapExpand')" :collapse-label="t('mapCollapse')" :scroll-hint-label="t('mapScrollHint')" :district-zones="districtZones" :microdistrict-markers="microdistrictMarkers" :quartal-markers="quartalMarkers" :metro-stations="metroStations" :university-zones="universityZones" :shopping-mall-zones="shoppingMallZones" :park-zones="parkZones" :area-zones="areaZones" :city-zone="cityZone" :selected-region="region" :selected-district="district" :selected-microdistrict="microdistrict" :selected-quartal="quartal" :selected-area="mapArea" :selected-metros="metro" :selected-metro-radius-m="metroMaxM" :metro-bearing-from="metroBearingFrom" :metro-bearing-to="metroBearingTo" :metro-radius-handle-label="t('metroRadiusHandle')" :metro-arc-handle-label="t('metroArcHandle')" :fit-results-label="t('mapFitResults')" :view-filter="viewFilter" :districts-label="t('districtsLayer')" :microdistricts-label="t('microdistrictsLayer')" :quartals-label="t('quartalsLayer')" :metro-label="t('metro')" :universities-label="t('universitiesLayer')" :shopping-malls-label="t('shoppingMallsLayer')" :parks-label="t('parksLayer')" :areas-label="t('areasLayer')" :city-label="t('cityLayer')" @select="openById" @area-change="drawnArea = $event" @bounds-change="viewBounds = $event" @zone-select="onZoneSelect" @metro-toggle="onMetroToggle" @metro-shape="onMetroShape" /></client-only></section>
 
     <div v-if="!failed" class="flats__results-head">
       <FlatOwnerBreadcrumbs v-if="owner && view === 'active'" :owner-key="owner" @all="leaveOwner('active')" @owners="leaveOwner('owners')" />

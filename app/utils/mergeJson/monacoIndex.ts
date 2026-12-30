@@ -1,4 +1,5 @@
 import { parseTree } from "jsonc-parser";
+import { joinPath } from "./json";
 
 export type PathRange = { start: number; end: number }; // offsets
 export type JsonIndex = {
@@ -20,7 +21,7 @@ export function buildJsonIndex(text: string): JsonIndex {
     };
 
     const walk = (n: any, path: (string | number)[]) => {
-        const p = path.join(".");
+        const p = joinPath(path);
         if (p) push(node, p, n);
 
         if (n.type === "object") {
@@ -32,7 +33,7 @@ export function buildJsonIndex(text: string): JsonIndex {
                 if (typeof k !== "string" || !vNode) continue;
 
                 const nextPath = [...path, k];
-                const next = nextPath.join(".");
+                const next = joinPath(nextPath);
                 push(key, next, kNode);
                 walk(vNode, nextPath);
             }

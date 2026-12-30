@@ -2409,7 +2409,7 @@
         "title": "How to merge two JSON files online",
         "p1": "Upload two JSON files, such as translation files for different languages or app versions. The tool compares them key by key, highlights differences, and shows keys that exist on only one side.",
         "p2": "For every key you can pick the source of the value: take it from file A, from file B, or leave the automatic choice. The result is built in the middle column, where you can edit it by hand, validate it, and download it.",
-        "p3": "Files are processed in your browser. View modes include tree, flat keys, and plain JSON, with an \"only differences\" filter and search by keys and values.",
+        "p3": "Files are processed in your browser. View modes are plain JSON and flat keys, with an \"only differences\" filter and search by keys and values.",
         "faqTitle": "Frequently asked questions",
         "faq": {
           "q1": "How do I compare two JSON files?",
@@ -2456,13 +2456,14 @@
       "errors": {
         "invalidFile": "The file could not be read. Please check the format and try again.",
         "invalidJson": "Incorrect JSON.",
-        "fileTooLarge": "File is too large."
+        "fileTooLarge": "File is too large.",
+        "inexactNumbers": "The file has numbers too long for the browser, so they are rounded: {numbers}. Check them in the result or put them in quotes."
       },
       "headline": "Comparison and merging of translations",
       "inputs": {
         "fileA": "File A",
         "fileB": "File B",
-        "hint": "Supported formats include .json (as well as .csv/.xml, if converted to JSON).",
+        "hint": "A .json file, up to 50 MB.",
         "noFile": "No file selected",
         "pickFile": "Select file"
       },

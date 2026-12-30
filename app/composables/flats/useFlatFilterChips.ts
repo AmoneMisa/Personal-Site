@@ -20,6 +20,7 @@ export function useFlatFilterChips(options: {
   filters: Filters;
   /** Localized label for a canonical zone/district name. */
   zoneLabel: (value: string) => string;
+  cityLabel: (value: string) => string;
   /** Label of an option in a select list (deal type, audience, ...). */
   itemLabel: (group: "dealType" | "propertyType" | "agency" | "audience" | "nearbyKind", value: string) => string;
   sourceLabel: (value: string) => string;
@@ -90,7 +91,7 @@ export function useFlatFilterChips(options: {
     if (f.query.value.trim()) server("query", `«${f.query.value.trim()}»`, () => { f.query.value = ""; }, "i-lucide-search");
     if (f.source.value) server("source", options.sourceLabel(f.source.value), () => { f.source.value = ""; });
     if (f.customSites.value.length) server("sites", f.customSites.value.join(", "), () => { f.customSites.value = []; }, "i-lucide-globe");
-    if (f.city.value) server("city", `${t("city")}: ${options.zoneLabel(f.city.value)}`, () => { f.city.value = ""; });
+    if (f.city.value) server("city", `${t("city")}: ${options.cityLabel(f.city.value)}`, () => { f.city.value = ""; });
     if (f.dealType.value !== "any") server("dealType", options.itemLabel("dealType", f.dealType.value), () => { f.dealType.value = "any"; });
     if (f.propertyType.value !== "any") server("propertyType", options.itemLabel("propertyType", f.propertyType.value), () => { f.propertyType.value = "any"; });
     if (f.agency.value !== "any") server("agency", options.itemLabel("agency", f.agency.value), () => { f.agency.value = "any"; });

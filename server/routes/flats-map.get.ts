@@ -10,7 +10,7 @@ const MAP_CACHE_MS = 30_000
 const MAP_STALE_MS = 10 * 60_000
 const MAX_PENDING = 16
 const cache = new SwrCache<any>({
-  // A country is thousands of points (a few MB each), hence the low cap.
+  // A country is thousands of points, hence the low cap.
   maxEntries: 32,
   freshMs: MAP_CACHE_MS,
   staleMs: MAP_STALE_MS,
@@ -20,6 +20,9 @@ const cache = new SwrCache<any>({
 function normalizeUpstreamParams(incoming: URL): URLSearchParams {
   const params = new URLSearchParams(incoming.searchParams)
   params.set('mapOnly', '1')
+  // Photos and titles are over half of the answer and most of its query time;
+  // the map asks for them per opened cluster (flats-map-cards.get.ts).
+  params.set('mapCompact', '1')
   params.delete('includeStats')
   params.delete('statsOnly')
   params.delete('offset')

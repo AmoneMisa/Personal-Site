@@ -141,6 +141,9 @@ export function useFlatFilters(options: UseFlatFiltersOptions = {}) {
   // can never combine the new city with a district, metro radius or nearby rule
   // left over from the previous one. Route restore remains deterministic because
   // deserialize sets country/city first and restores the dependent values after.
+  // Synchronous for a second reason: a saved search sets the country and then its
+  // city, and a delayed reset wiped the city it had just restored.
+  watch(selectedCountries, () => { city.value = ""; }, { flush: "sync" });
   watch(selectedCountries, clearMapZones, { flush: "sync" });
   watch(city, clearMapZones, { flush: "sync" });
   watch(selectedCountries, clearCityLocationFilters, { flush: "sync" });

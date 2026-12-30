@@ -21,7 +21,7 @@ test('metro uses one selected proximity shape instead of three overlapping disco
 test('draw mode consumes clicks on interactive map overlays before their normal action', () => {
   assert.ok(source.includes('function handleLayerClick(event: any, action: () => void)'));
   assert.ok(source.includes('if (addDrawPoint(event)) return;'));
-  assert.ok(source.includes('marker.on("click", (event: any) => handleLayerClick(event, () => openCluster(c)));'));
+  assert.ok(source.includes('marker.on("click", (event: any) => handleLayerClick(event, () => openCluster(drawn.cluster)));'));
   assert.ok(source.includes('const onClick = (event: any) => handleLayerClick(event'));
   assert.ok(source.includes('shape.on("click", (event: any) => handleLayerClick(event, () => focusZone(zone)));'));
 });

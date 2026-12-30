@@ -170,6 +170,14 @@ export interface FlatMapPoint {
   title?: string;
   price?: number | null;
   currency?: string;
+  publicId?: number | null;
+}
+
+/** What an opened map cluster adds to its points. */
+export interface FlatMapCard {
+  publicId: number;
+  title: string;
+  photo: string | null;
 }
 
 export interface FlatMapFeedResult {

@@ -20,7 +20,9 @@ export function useHiringMeta(options: HiringMetaOptions) {
     const picked = options.countries.value.length
       ? meta.value.filter((country) => options.countries.value.includes(country.code))
       : meta.value;
-    return [...new Set(picked.flatMap((country) => country.cities ?? []))]
+    // The chosen city stays readable while the list loads or if it has left it.
+    return [...new Set([...picked.flatMap((country) => country.cities ?? []), options.city.value])]
+      .filter(Boolean)
       .sort((a, b) => cityLabel(a).localeCompare(cityLabel(b), options.locale.value));
   });
   const countryItems = computed<SelectOption[]>(() =>
