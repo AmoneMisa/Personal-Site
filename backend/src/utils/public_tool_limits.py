@@ -1,7 +1,5 @@
 import re
-from typing import Iterable
 
-MAX_INDEX_BATCH_KEYS = 6
 MAX_DOCKER_REPO_LENGTH = 128
 MAX_DOCKER_TAG_LENGTH = 128
 MAX_DOCKER_QUERY_LENGTH = 64
@@ -11,15 +9,6 @@ _DOCKER_REPO_RE = re.compile(
 )
 _DOCKER_TAG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 _DOCKER_QUERY_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
-
-
-def valid_index_key(key: str, country_keys: Iterable[str], valid_us_state) -> bool:
-    value = str(key or "").strip()
-    if not value or len(value) > 80:
-        return False
-    if value in country_keys:
-        return True
-    return value.startswith("countries.usa.") and valid_us_state(value)
 
 
 def valid_docker_repo(value: str) -> bool:

@@ -49,7 +49,6 @@ nothing more.
 | --- | --- |
 | `/convert` | File and document conversion. |
 | `/pdf` | PDF composition and rendering. |
-| `/indices` | Country index data. |
 | `/dockerhub` | Docker Hub image statistics. |
 
 It stays private on the default Compose network; the browser never calls it
