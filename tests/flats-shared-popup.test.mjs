@@ -19,7 +19,7 @@ test('shared OLX lookup opens from PostgreSQL and reserves source waits for expl
   assert.match(feedLookup, /exactListingFallback:\s*'source'/)
   assert.match(feedLookup, /exactListingFallback:\s*'source-inactive'/)
   assert.match(feedLookup, /exactListingFallback:\s*'source-unavailable'/)
-  assert.match(safeFetch, /timeout:\s*15000/)
+  assert.match(safeFetch, /isBlockingFlatAvailabilityCheck \? 15_000/)
 })
 
 test('main feed trusts persisted availability without a second blocking OLX batch', () => {

@@ -2,8 +2,11 @@
 import { requirePlatformGet } from '../utils/backendPlatformProxy'
 import { decorateHiringMeta, hiringUiLocale } from '../utils/hiringLabels'
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => {
   const locale = hiringUiLocale(getQuery(event).locale)
-  const payload = await requirePlatformGet(event, 'cv', '/hiring-meta', { dropParams: ['locale'] })
-  return decorateHiringMeta(payload, locale)
+  return requirePlatformGet(event, 'cv', '/hiring-meta', {
+    dropParams: ['locale'],
+    locale,
+    transform: (payload) => decorateHiringMeta(payload, locale),
+  })
 })

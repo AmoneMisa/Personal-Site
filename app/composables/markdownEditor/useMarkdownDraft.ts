@@ -1,4 +1,4 @@
-import {onBeforeUnmount, watch, type Ref} from "vue";
+import {onBeforeUnmount, onMounted, watch, type Ref} from "vue";
 import {readStoredValue, writeStoredValue} from "~/utils/browserStorage";
 import type {MarkdownPlatform} from "~/utils/markdownEditor/platformFormatters";
 
@@ -66,10 +66,24 @@ export function useMarkdownDraft(options: DraftOptions) {
   });
   watch([options.platform, options.viewMode, options.spellcheckEnabled], scheduleSave);
 
-  onBeforeUnmount(() => {
-    if (saveTimer) clearTimeout(saveTimer);
+  function flush() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
     saveTimer = undefined;
     save();
+  }
+  function flushWhenHidden() {
+    if (document.visibilityState === "hidden") flush();
+  }
+
+  onMounted(() => {
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flushWhenHidden);
+  });
+  onBeforeUnmount(() => {
+    flush();
+    window.removeEventListener("pagehide", flush);
+    document.removeEventListener("visibilitychange", flushWhenHidden);
   });
 
   return {load};

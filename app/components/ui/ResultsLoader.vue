@@ -1,5 +1,5 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   loading: boolean;
   label?: string;
   minHeight?: string;
@@ -7,6 +7,22 @@ withDefaults(defineProps<{
   label: "Loading results",
   minHeight: "180px",
 });
+const { t } = useI18n();
+
+// A spinner that never changes reads as "frozen" on a slow connection.
+const SLOW_AFTER_MS = 6_000;
+const slow = ref(false);
+let slowTimer: ReturnType<typeof setTimeout> | undefined;
+
+function trackLoading(loading: boolean) {
+  clearTimeout(slowTimer);
+  slow.value = false;
+  if (loading) slowTimer = setTimeout(() => { slow.value = true; }, SLOW_AFTER_MS);
+}
+
+onMounted(() => trackLoading(props.loading));
+watch(() => props.loading, trackLoading);
+onBeforeUnmount(() => clearTimeout(slowTimer));
 </script>
 
 <template>
@@ -23,7 +39,10 @@ withDefaults(defineProps<{
     <div v-if="loading" class="results-loader__overlay" role="status" aria-live="polite">
       <div class="results-loader__card">
         <u-icon name="i-lucide-loader-circle" class="results-loader__spinner" aria-hidden="true" />
-        <span class="results-loader__label">{{ label }}</span>
+        <span class="results-loader__label">
+          {{ label }}
+          <span v-if="slow" class="results-loader__hint">{{ t("common.slowLoading") }}</span>
+        </span>
       </div>
     </div>
   </div>
@@ -95,6 +114,14 @@ withDefaults(defineProps<{
   font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
+}
+
+.results-loader__hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted, #a9aec8);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 @keyframes results-loader-spin {

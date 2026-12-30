@@ -35,9 +35,27 @@ services:
     # live in whiteslove.me-backend-platform.
     image: ghcr.io/amonemisa/personal-site:${FRONTEND_IMAGE_TAG:-latest}
     restart: unless-stopped
-    env_file:
-      - ${SITE_ENV_FILE:-./db.env}
+    # Only what the site reads. db.env also holds database, broker and admin
+    # credentials of other services, so it is never passed in whole: a new
+    # setting must be named here. A bare `NAME:` is taken from db.env (compose
+    # runs with --env-file db.env) and stays unset when it is missing there.
     environment:
+      AI_WORKER_KEY:
+      AI_WORKER_REQUEST_TIMEOUT_MS:
+      AI_WORKER_PROXY_RETRIES:
+      READINESS_API_TIMEOUT_MS:
+      SHARE_LOOKUP_TIMEOUT_MS:
+      SUBSCRIPTIONS_DB_POOL_MAX:
+      TELEGRAM_SUBSCRIPTION_BOT_ENABLED:
+      TELEGRAM_WORKER_URL:
+      GOOGLE_OAUTH_CLIENT_ID:
+      GOOGLE_OAUTH_CLIENT_SECRET:
+      METRICS_KEY:
+      NUXT_PUBLIC_UMAMI_WEBSITE_ID:
+      PRIVACY_CONTROLLER_NAME:
+      PRIVACY_CONTACT_EMAIL:
+      LEGAL_OPERATOR_TYPE:
+      LEGAL_GOVERNING_LAW:
       SITE_STATE_DIR: /var/app/state/site
       JOBS_RUNTIME_ROLE: frontend
       AI_WORKER_URL: ${AI_WORKER_URL:-http://ai-worker:4030}
@@ -49,6 +67,9 @@ services:
       TELEGRAM_SUBSCRIPTION_BOT_USERNAME: ${TELEGRAM_SUBSCRIPTION_BOT_USERNAME:-}
       SITE_PUBLIC_URL: ${SITE_PUBLIC_URL:-https://whiteslove.me}
       UMAMI_URL: ${UMAMI_URL:-http://umami:3000}
+      # Safe because port 3000 is published on loopback only: every request
+      # comes through nginx, which overwrites X-Real-IP.
+      TRUST_PROXY_IP_HEADERS: ${TRUST_PROXY_IP_HEADERS:-1}
     volumes:
       - site_state:/var/app/state
     ports:
@@ -185,9 +206,12 @@ services:
     image: ghcr.io/amonemisa/personal-site:${FRONTEND_IMAGE_TAG:-latest}
     restart: unless-stopped
     command: ["node", "monitoring/digest.mjs"]
-    env_file:
-      - ${SITE_ENV_FILE:-./db.env}
     environment:
+      TELEGRAM_SUBSCRIPTION_BOT_TOKEN:
+      TELEGRAM_METRICS_CHAT_ID:
+      METRICS_DIGEST_HOUR_UTC:
+      UMAMI_DATABASE_URL:
+      NUXT_PUBLIC_UMAMI_WEBSITE_ID:
       PROMETHEUS_URL: http://prometheus:9090
     networks:
       - default

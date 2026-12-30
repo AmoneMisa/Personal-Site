@@ -1,4 +1,4 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
 import type { FlatGeoZone, FlatGeoZonesResponse } from "~~/shared/contracts/flatGeo";
 import { mapColor } from "~/utils/flats/mapContent";
 
@@ -119,15 +119,19 @@ function normalizeGroup(value: unknown): FlatGeoZone[] {
 
 function normalizeResponse(value: unknown): FlatGeoZonesResponse {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const mahallas = normalizeGroup(raw.mahallaMarkers);
+  const quartals = normalizeGroup(raw.quartalMarkers);
+  const areas = normalizeGroup(raw.areaZones);
+  const zones = normalizeGroup(raw.zoneMarkers);
   return {
     districtZones: normalizeGroup(raw.districtZones),
     regionZones: normalizeGroup(raw.regionZones),
     microdistrictMarkers: normalizeGroup(raw.microdistrictMarkers),
-    mahallaMarkers: normalizeGroup(raw.mahallaMarkers).length ? normalizeGroup(raw.mahallaMarkers) : normalizeGroup(raw.quartalMarkers),
+    mahallaMarkers: mahallas.length ? mahallas : quartals,
     quarterMarkers: normalizeGroup(raw.quarterMarkers),
-    quartalMarkers: normalizeGroup(raw.quartalMarkers).length ? normalizeGroup(raw.quartalMarkers) : normalizeGroup(raw.mahallaMarkers),
-    areaZones: normalizeGroup(raw.areaZones),
-    zoneMarkers: normalizeGroup(raw.zoneMarkers).length ? normalizeGroup(raw.zoneMarkers) : normalizeGroup(raw.areaZones),
+    quartalMarkers: quartals.length ? quartals : mahallas,
+    areaZones: areas,
+    zoneMarkers: zones.length ? zones : areas,
     metroStations: normalizeGroup(raw.metroStations),
     parks: normalizeGroup(raw.parks),
     shoppingMalls: normalizeGroup(raw.shoppingMalls),
@@ -154,7 +158,7 @@ function getEntry(key: string) {
     cache.set(key, existing);
     return existing;
   }
-  const entry: CatalogEntry = { data: ref<FlatGeoZonesResponse>(emptyResponse()), loadedAt: 0 };
+  const entry: CatalogEntry = { data: shallowRef<FlatGeoZonesResponse>(emptyResponse()), loadedAt: 0 };
   cache.set(key, entry);
   while (cache.size > CACHE_MAX_ENTRIES) {
     const oldest = cache.keys().next().value;
@@ -164,15 +168,41 @@ function getEntry(key: string) {
   return entry;
 }
 
+type RawGeoCity = Partial<FlatGeoZonesResponse>;
+const rawResponses = new Map<string, { at: number; response: Promise<RawGeoCity> }>();
+
+/**
+ * The city's zones as the server sent them. The filters, the zone lists and the
+ * map all need the same few hundred KB, so they share one request.
+ */
+export function fetchGeoCity(country: string, city: string, locale: string): Promise<RawGeoCity> {
+  const key = cacheKey(country, city, locale);
+  const existing = rawResponses.get(key);
+  if (existing && Date.now() - existing.at < CACHE_TTL_MS) return existing.response;
+
+  const response = $fetch<RawGeoCity>("/flats-geo-city", {
+    params: { country, city, ...(locale ? { locale } : {}) },
+    timeout: 15_000,
+  });
+  rawResponses.delete(key);
+  rawResponses.set(key, { at: Date.now(), response });
+  response.catch(() => {
+    if (rawResponses.get(key)?.response === response) rawResponses.delete(key);
+  });
+  while (rawResponses.size > CACHE_MAX_ENTRIES) {
+    const oldest = rawResponses.keys().next().value;
+    if (oldest === undefined) break;
+    rawResponses.delete(oldest);
+  }
+  return response;
+}
+
 function load(key: string, country: string, city: string, locale: string): void {
   const entry = getEntry(key);
   if (entry.pending || (entry.loadedAt > 0 && Date.now() - entry.loadedAt < CACHE_TTL_MS)) return;
   if (typeof $fetch !== "function") return;
 
-  entry.pending = $fetch<FlatGeoZonesResponse>("/flats-geo-city", {
-    params: { country, city, ...(locale ? { locale } : {}) },
-    timeout: 15_000,
-  })
+  entry.pending = fetchGeoCity(country, city, locale)
     .then((value) => {
       entry.data.value = normalizeResponse(value);
       entry.loadedAt = Date.now();

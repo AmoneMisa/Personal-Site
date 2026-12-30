@@ -1,4 +1,5 @@
 import { BoundedTtlCache } from '../utils/boundedTtlCache'
+import { slimFeedPayload } from './feedListingShape'
 
 export const FEED_FRESH_MS = 30_000
 export const FEED_STALE_MS = 60 * 60_000
@@ -7,7 +8,9 @@ export const UPSTREAM_TIMEOUT_MS = 25_000
 export const STATS_UPSTREAM_TIMEOUT_MS = 55_000
 export const PUBLIC_ID_CACHE_TTL_MS = FEED_FRESH_MS
 
-const FEED_CACHE_MAX_ENTRIES = 750
+// ~200-300 KB per answer once slimmed: the cap keeps the cache well inside
+// the container's 768 MB limit.
+const FEED_CACHE_MAX_ENTRIES = 300
 const PUBLIC_ID_CACHE_MAX_ENTRIES = 1_000
 const MAX_INFLIGHT_REFRESHES = 64
 
@@ -57,7 +60,8 @@ export function refreshFeed(key: string, url: string): Promise<any> {
   const request = $fetch<any>(url, {
     timeout: statsOnly ? STATS_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS,
   })
-    .then((data) => {
+    .then((answer) => {
+      const data = slimFeedPayload(answer)
       const at = data?.warming ? Date.now() - FEED_FRESH_MS : Date.now()
       const entry = { at, data }
       feedCache.set(key, entry, staleWindow(entry))

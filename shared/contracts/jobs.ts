@@ -32,18 +32,6 @@ export type WorkSchedule =
 export type ProbationKind = 'probation' | 'noProbation' | 'paidProbation' | 'unpaidProbation'
 export type ExperienceRequirement = 'noExperience' | 'experienceRequired'
 
-export const EMPLOYMENT_KINDS: EmploymentKind[] = [
-  'fulltime',
-  'parttime',
-  'contract',
-  'project',
-  'freelance',
-  'internship',
-  'temporary',
-  'volunteer',
-  'seasonal',
-]
-
 export interface LanguageReq {
   language: string
   level?: string
@@ -139,32 +127,6 @@ export type JobSource =
   | 'itjobsuz'
   | 'telegram'
   | 'olx'
-
-export const FREE_SOURCES: JobSource[] = [
-  'remotive',
-  'remoteok',
-  'arbeitnow',
-  'themuse',
-  'jobicy',
-  'hh',
-  'devkg',
-  'telegram',
-  'linkedin',
-  'facebook',
-  'threads',
-]
-
-export const OPTIONAL_SOURCES: JobSource[] = [
-  'adzuna',
-  'jooble',
-  'rss',
-  'companies',
-  'ishgo',
-  'itjobsuz',
-  'olx',
-]
-
-export const ALL_SOURCES: JobSource[] = [...FREE_SOURCES, ...OPTIONAL_SOURCES]
 
 export type SortKey = 'date' | 'oldest' | 'title' | 'company' | 'salary'
 

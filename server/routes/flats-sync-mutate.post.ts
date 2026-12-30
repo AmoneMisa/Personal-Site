@@ -4,6 +4,7 @@
 // deleteCollection, preset.put/delete). It is forwarded rather than rebuilt so
 // there is one definition of a mutation, but the op name is checked here so a
 // page bug cannot send arbitrary bodies to the API.
+import { readLimitedJson } from '../utils/readLimitedJson'
 import { installationFor, savedStateFetch, savedStateHeaders } from '../flats/savedState'
 
 const ALLOWED_OPS = new Set([
@@ -15,7 +16,7 @@ const ALLOWED_OPS = new Set([
 ])
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<Record<string, unknown>>(event)
+  const body = await readLimitedJson<Record<string, unknown>>(event, 256 * 1024)
   const op = String(body?.op || '')
   if (!ALLOWED_OPS.has(op)) {
     setResponseStatus(event, 400)

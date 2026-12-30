@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {editor as E} from "monaco-editor";
+import {loadMonaco} from "~/utils/monaco";
 import {parseTree} from "jsonc-parser";
 import {buildJsonIndex} from "~/utils/mergeJson/monacoIndex";
 import type {MergeJsonDecoration, MergeJsonDecorationKind, MergeJsonEditorMode} from "~/types/mergeJson";
@@ -218,7 +219,9 @@ function applySelected() {
 onMounted(async () => {
   if (!el.value) return;
 
-  monaco = await import("monaco-editor");
+  monaco = await loadMonaco();
+  // The page may have been left while the editor was downloading.
+  if (!el.value) return;
 
   editor = monaco.editor.create(el.value, {
     value: currentText(),

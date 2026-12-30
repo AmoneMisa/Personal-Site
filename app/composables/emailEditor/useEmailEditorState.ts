@@ -1,4 +1,5 @@
 import { ref, reactive } from "vue";
+import { useToolDraft } from "~/composables/services/useToolDraft";
 import type { DiagnosticItem } from "~/utils/emailEditor/diagnostics/types";
 import type { PreviewClient, TemplateEngine } from "~/utils/emailEditor/preview/clientProfiles";
 
@@ -43,6 +44,24 @@ export function useEmailEditorState() {
     enabled: false,
     open: false,
     values: {} as Record<string, string>,
+  });
+
+  useToolDraft({
+    storageKey: "services:email-editor:v1",
+    capture: () => ({
+      code: code.value,
+      templateEngine: templateEngine.value,
+      previewClient: previewClient.value,
+      fakeDataEnabled: fakeData.enabled,
+      fakeDataValues: { ...fakeData.values },
+    }),
+    restore: (draft) => {
+      if (typeof draft.code === "string") code.value = draft.code;
+      if (draft.templateEngine) templateEngine.value = draft.templateEngine;
+      if (draft.previewClient) previewClient.value = draft.previewClient;
+      if (typeof draft.fakeDataEnabled === "boolean") fakeData.enabled = draft.fakeDataEnabled;
+      if (draft.fakeDataValues) fakeData.values = draft.fakeDataValues;
+    },
   });
 
   return {

@@ -13,6 +13,7 @@ from ..utils.state_store import get_state_store
 
 router = APIRouter(prefix="/indices", tags=["Indices"])
 TTL_SECONDS = 60 * 60 * 24 * 30  # 30 days
+EMPTY_TTL_SECONDS = 60 * 10  # every provider failed: ask again soon
 
 CODES_PATH = Path(__file__).resolve().parents[1] / "data" / "country_codes.json"
 
@@ -175,7 +176,21 @@ def clamp(v: float, lo: float, hi: float) -> float:
 
 
 def now_iso() -> str:
-    return datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return now.replace(microsecond=0, tzinfo=None).isoformat() + "Z"
+
+
+def has_values(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(has_values(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(has_values(item) for item in value)
+    return value is not None
+
+
+def bundle_ttl(normalized: Any) -> int:
+    data = normalized.model_dump() if hasattr(normalized, "model_dump") else normalized
+    return TTL_SECONDS if has_values(data) else EMPTY_TTL_SECONDS
 
 
 def safe_float(x: Any) -> Optional[float]:
@@ -513,7 +528,7 @@ async def build_bundle(key: str, include_raw: bool) -> BundleDTO:
             code = parse_us_state_code(key)
             fips = US_STATE_FIPS.get(code or "")
             # ACS latest часто с лагом => берем (текущий год - 2)
-            year = datetime.datetime.utcnow().year - 2
+            year = datetime.datetime.now(datetime.timezone.utc).year - 2
 
             if code and fips:
                 # DP vars live in acs/acs1/profile, B vars in acs/acs1
@@ -576,7 +591,7 @@ async def build_bundle(key: str, include_raw: bool) -> BundleDTO:
                 raw=raw_out if include_raw else {}
             )
 
-            await store.set(cache_key, bundle.model_dump_json(), ex=TTL_SECONDS)
+            await store.set(cache_key, bundle.model_dump_json(), ex=bundle_ttl(normalized))
             return bundle
 
         # ---- WORLD BANK (countries) ----
@@ -645,7 +660,7 @@ async def build_bundle(key: str, include_raw: bool) -> BundleDTO:
         raw=raw_out if include_raw else {}
     )
 
-    await store.set(cache_key, bundle.model_dump_json(), ex=TTL_SECONDS)
+    await store.set(cache_key, bundle.model_dump_json(), ex=bundle_ttl(normalized))
     return bundle
 
 

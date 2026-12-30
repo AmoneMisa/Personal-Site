@@ -4,6 +4,7 @@ import {
   validateWorkflow,
   type WorkflowIssueLevel,
 } from "~/utils/workflows/validateWorkflow";
+import { useToolDraft } from "~/composables/services/useToolDraft";
 import { fixWorkflow, type WorkflowFixCode } from "~/utils/workflows/fixWorkflow";
 
 const SAMPLE = `name: CI
@@ -76,6 +77,17 @@ export function useWorkflowValidatorState() {
     appliedFixes.value = preview.applied;
     appliedFixesSource.value = preview.fixed;
   }
+
+  useToolDraft({
+    storageKey: "services:workflow-validator:v1",
+    scope: "session",
+    capture: () => ({ source: source.value, fileName: fileName.value, levelFilter: levelFilter.value }),
+    restore: (draft) => {
+      if (typeof draft.source === "string") source.value = draft.source;
+      if (typeof draft.fileName === "string") fileName.value = draft.fileName;
+      if (draft.levelFilter) levelFilter.value = draft.levelFilter;
+    },
+  });
 
   function loadSample() {
     source.value = SAMPLE;

@@ -3,11 +3,12 @@
 // validates each op (apps/flats mobile-lists.js); this checks only the shape
 // so a page bug cannot forward arbitrary bodies.
 import { accountListsUrl, existingInstallation, installationFetch, savedStateHeaders } from '../flats/savedState'
+import { readLimitedJson } from '../utils/readLimitedJson'
 import { accountListDomain, ACCOUNT_LIST_MAX_OPS } from '../utils/accountLists'
 
 export default defineEventHandler(async (event) => {
   const domain = accountListDomain(getQuery(event).domain)
-  const body = await readBody<{ ops?: unknown }>(event)
+  const body = await readLimitedJson<{ ops?: unknown }>(event, 4 * 1024 * 1024)
   const ops = Array.isArray(body?.ops) ? body.ops : []
   if (!domain || !ops.length || ops.length > ACCOUNT_LIST_MAX_OPS) {
     setResponseStatus(event, 400)

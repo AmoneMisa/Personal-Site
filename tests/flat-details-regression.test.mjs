@@ -103,9 +103,11 @@ test("flat description translation remains wired to the AI worker", async () => 
   const compose = await read("docker-compose.yml");
   const translation = await read("app/composables/flats/useFlatTranslation.ts");
   const route = await read("server/routes/flats-translate.post.ts");
+  const proxy = await read("server/utils/translationProxy.ts");
   assert.match(compose, /AI_WORKER_URL: \$\{AI_WORKER_URL:-http:\/\/ai-worker:4030\}/);
   assert.match(compose, /- ai-net/);
   assert.match(translation, /safeFetch<FlatTranslationResult>\("\/flats-translate"/);
-  assert.match(route, /requestAiWorker<TranslationResponse>\('\/ai\/extract'/);
-  assert.match(route, /kind: 'translation'/);
+  assert.match(route, /submitTranslation\(event, limiter, \(\) => 'flat-description'\)/);
+  assert.match(proxy, /requestAiWorker\('\/ai\/extract'/);
+  assert.match(proxy, /kind: 'translation'/);
 });

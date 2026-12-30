@@ -43,7 +43,15 @@ async def lifespan(app: FastAPI):
             pass
 
 
-app = FastAPI(lifespan=lifespan)
+# The interactive schema is a development aid; the site proxies this service
+# publicly under /api, so it is off unless asked for.
+_docs_enabled = os.getenv("API_DOCS_ENABLED", "").strip().lower() in {"1", "true", "on"}
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 
 def _known_index_key(key: str) -> bool:

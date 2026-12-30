@@ -93,6 +93,8 @@ function onDownload() {
         <div class="merge__group-row">
           <custom-button
               variant="secondary"
+              color="neutral"
+              :aria-pressed="ui.truth === 'A'"
               :_class="`merge__chip ${ui.truth === 'A' ? 'merge__chip_active' : ''}`"
               :title="t('services.mergeJson.titles.truthA')"
               @click="ui.takeAllFrom('A')"
@@ -101,6 +103,8 @@ function onDownload() {
           </custom-button>
           <custom-button
               variant="secondary"
+              color="neutral"
+              :aria-pressed="ui.truth === 'B'"
               :_class="`merge__chip ${ui.truth === 'B' ? 'merge__chip_active' : ''}`"
               :title="t('services.mergeJson.titles.truthB')"
               @click="ui.takeAllFrom('B')"
@@ -115,6 +119,8 @@ function onDownload() {
         <div class="merge__group-row">
           <custom-button
               variant="secondary"
+              color="neutral"
+              :aria-pressed="ui.sortMode === 'asc'"
               :_class="`merge__chip ${ui.sortMode === 'asc' ? 'merge__chip_active' : ''}`"
               :title="t('services.mergeJson.titles.sortAsc')"
               @click="ui.setSort('asc')"
@@ -123,6 +129,8 @@ function onDownload() {
           </custom-button>
           <custom-button
               variant="secondary"
+              color="neutral"
+              :aria-pressed="ui.sortMode === 'desc'"
               :_class="`merge__chip ${ui.sortMode === 'desc' ? 'merge__chip_active' : ''}`"
               :title="t('services.mergeJson.titles.sortDesc')"
               @click="ui.setSort('desc')"

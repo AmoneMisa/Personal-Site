@@ -6,7 +6,7 @@ const source = await readFile(new URL('../app/components/flats/FlatMap.client.vu
 const page = await readFile(new URL('../app/pages/flat-finder/[...slug].vue', import.meta.url), 'utf8');
 
 test('map remains mounted when the active filters return no listings', () => {
-  assert.match(page, /<section class="flats__map-wrap"><flat-map/u);
+  assert.match(page, /<section class="flats__map-wrap"><client-only><flat-map/u);
   assert.doesNotMatch(page, /<section v-if="listings\.length" class="flats__map-wrap"/u);
   assert.match(source, /watch\(\(\) => stableQueryKey\(normalizedRouteQuery\(\)\), \(\) => \{\s+preserveCamera = true;\s+void loadFullMapFeed\(\);\s+\}\)/u);
 });

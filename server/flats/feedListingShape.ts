@@ -46,9 +46,38 @@ export function rewritePhoto(photo: unknown): unknown {
   }
 }
 
+// Backend working data the site never reads. It is more than half of a feed
+// answer (duplicate-detection evidence alone is ~20 KB per listing), so it is
+// dropped before the answer is cached here or sent to a phone.
+const INTERNAL_LISTING_FIELDS = [
+  'antiFake',
+  'fieldProvenance',
+  'locationEntities',
+  'nearbyByKind',
+  'nearbyPlaces',
+  'nearbyPoi',
+  'nearbyPoiByKind',
+  'photoFingerprintKey',
+  'photoFingerprints',
+  'sourceLocationEntities',
+] as const
+
+function withoutInternalFields(listing: any): any {
+  if (!listing || typeof listing !== 'object') return listing
+  const slim = { ...listing }
+  for (const field of INTERNAL_LISTING_FIELDS) Reflect.deleteProperty(slim, field)
+  return slim
+}
+
+/** The upstream answer without internal listing fields; everything else is untouched. */
+export function slimFeedPayload(data: any): any {
+  if (!Array.isArray(data?.listings)) return data
+  return { ...data, listings: data.listings.map(withoutInternalFields) }
+}
+
 export function shapeListing(listing: any): any {
   return {
-    ...listing,
+    ...withoutInternalFields(listing),
     photo: rewritePhoto(listing?.photo),
     photos: Array.isArray(listing?.photos) ? listing.photos.map(rewritePhoto) : [],
   }

@@ -178,6 +178,8 @@ const loaded = new Set<string>();
 const pending = new Set<string>();
 const retryAfter = new Map<string, number>();
 const INDEX_RETRY_DELAY_MS = 30_000;
+// MAX_INDEX_BATCH_KEYS of the tool backend; a larger request is refused whole.
+const INDEX_BATCH_SIZE = 6;
 
 async function fetchBundles(keys: string[]) {
   const res = await $fetch<BundlesResponse>("/api/indices/bundles", {
@@ -208,15 +210,20 @@ async function ensureIndices(keys: string[]) {
   toLoad.forEach((k) => pending.add(k));
   activeIndexRequests.value += 1;
 
-  try {
-    await fetchBundles(toLoad);
-  } catch (e) {
-    toLoad.forEach((key) => retryAfter.set(key, Date.now() + INDEX_RETRY_DELAY_MS));
-    console.error("Failed to fetch indices bundles:", e);
-  } finally {
-    toLoad.forEach((k) => pending.delete(k));
-    activeIndexRequests.value = Math.max(0, activeIndexRequests.value - 1);
+  // One after another: scores fill in as batches arrive, and a failed batch
+  // costs only its own countries.
+  for (let start = 0; start < toLoad.length; start += INDEX_BATCH_SIZE) {
+    const batch = toLoad.slice(start, start + INDEX_BATCH_SIZE);
+    try {
+      await fetchBundles(batch);
+    } catch (e) {
+      batch.forEach((key) => retryAfter.set(key, Date.now() + INDEX_RETRY_DELAY_MS));
+      console.error("Failed to fetch indices bundles:", e);
+    } finally {
+      batch.forEach((k) => pending.delete(k));
+    }
   }
+  activeIndexRequests.value = Math.max(0, activeIndexRequests.value - 1);
 }
 
 const resultsAll = computed(() =>

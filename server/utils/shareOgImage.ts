@@ -67,5 +67,5 @@ export function buildShareOgSvg(card: ShareOgCard, artwork: Uint8Array): string 
 }
 
 export async function renderShareOgPng(card: ShareOgCard, artwork: Uint8Array): Promise<Buffer> {
-  return sharp(Buffer.from(buildShareOgSvg(card, artwork))).png({ compressionLevel: 9 }).toBuffer()
+  return sharp(Buffer.from(buildShareOgSvg(card, artwork))).png({ palette: true, quality: 90, effort: 4 }).toBuffer()
 }

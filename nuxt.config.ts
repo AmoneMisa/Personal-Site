@@ -23,8 +23,7 @@ export default defineNuxtConfig({
                     // so stale values from the removed theme toggle cannot flash a light theme.
                     tagPriority: 'critical',
                     innerHTML:
-                        "try{localStorage.setItem('nuxt-color-mode','dark');" +
-                        "document.cookie='nuxt-color-mode=dark;path=/;max-age=31536000';}catch(e){}" +
+                        "try{document.cookie='nuxt-color-mode=;path=/;max-age=0';localStorage.removeItem('nuxt-color-mode');}catch(e){}" +
                         "var d=document.documentElement;d.classList.add('dark');" +
                         "d.classList.remove('light');d.style.colorScheme='dark';"
                 }

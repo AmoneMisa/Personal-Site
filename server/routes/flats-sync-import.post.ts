@@ -6,12 +6,13 @@
 // what is already stored, so it is safe for a union merge. It is used instead
 // of one mutation per item because the backend allows one mutation per 100 ms
 // per client; a loop of mutations trips that and switches sync off.
+import { readLimitedJson } from '../utils/readLimitedJson'
 import { installationFor, savedStateFetch, savedStateHeaders } from '../flats/savedState'
 
 const MAX_IMPORT_ITEMS = 5_000
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ favorites?: unknown[]; sorted?: unknown[] }>(event)
+  const body = await readLimitedJson<{ favorites?: unknown[]; sorted?: unknown[] }>(event, 10 * 1024 * 1024)
   const payload = {
     favorites: Array.isArray(body?.favorites) ? body.favorites : [],
     sorted: Array.isArray(body?.sorted) ? body.sorted : [],

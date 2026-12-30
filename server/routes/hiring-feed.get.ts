@@ -1,9 +1,12 @@
 // Same-origin BFF for the isolated CV API in backend-platform.
 import { requirePlatformGet } from '../utils/backendPlatformProxy'
-import { decorateHiringFeed, hiringUiLocale } from '../utils/hiringLabels'
+import { decorateHiringFeed, hiringUiLocale, trimHiringFeed } from '../utils/hiringLabels'
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => {
   const locale = hiringUiLocale(getQuery(event).locale)
-  const payload = await requirePlatformGet(event, 'cv', '/hiring-feed', { dropParams: ['locale'] })
-  return decorateHiringFeed(payload, locale)
+  return requirePlatformGet(event, 'cv', '/hiring-feed', {
+    dropParams: ['locale'],
+    locale,
+    transform: (payload) => decorateHiringFeed(trimHiringFeed(payload), locale),
+  })
 })
