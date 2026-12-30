@@ -93,7 +93,7 @@ export const professions: Profession[] = [
         key: "professions.psychologist",
         titleKey: "quizzes.careerFit.professions.psychologist.title",
         descriptionKey: "quizzes.careerFit.professions.psychologist.desc",
-        vector: {social_helping: 3, caring_healthcare: 1, analytical: 1},
+        vector: {social_helping: 2, caring_healthcare: 2, analytical: 2},
         jobsQuery: "psychologist"
     },
     {

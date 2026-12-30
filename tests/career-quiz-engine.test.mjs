@@ -52,3 +52,23 @@ test('a strongly caring/social profile ranks Nurse above Electrician', () => {
     `expected nurse (${byKey['professions.nurse']}) > electrician (${byKey['professions.electrician']})`,
   );
 });
+
+test('random answers do not favour one profession and do not all score 100', async () => {
+  const { careerFitQuestions } = await import('~/utils/quizzes/career/careerFit');
+  const first = new Map();
+  const runs = 2000;
+  let perfect = 0;
+  let state = 11;
+  for (let run = 0; run < runs; run++) {
+    const answers = Object.fromEntries(careerFitQuestions.map((question) => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return [question.id, question.options[Math.floor((state / 2147483648) * question.options.length)].id];
+    }));
+    const [best] = matchProfessions(answers);
+    first.set(best.profession.key, (first.get(best.profession.key) ?? 0) + 1);
+    if (best.match100 === 100) perfect++;
+  }
+  assert.equal(first.size, professions.length, 'every profession can come first');
+  assert.ok(Math.max(...first.values()) / runs < 0.15);
+  assert.ok(perfect / runs < 0.02);
+});

@@ -172,5 +172,35 @@ export const lifeValuesQuestions: LifeValuesQuestion[] = [
             {id: "v14_o2", textKey: "quizzes.lifeValues.v14.o2", effects: {knowledge_growth: 2}},
             {id: "v14_o3", textKey: "quizzes.lifeValues.v14.o3", effects: {community_belonging: 2}}
         ]
+    },
+    {
+        id: "v15_bonus",
+        order: 150,
+        titleKey: "quizzes.lifeValues.v15.title",
+        options: [
+            {id: "v15_o1", textKey: "quizzes.lifeValues.v15.o1", effects: {wealth_comfort: 3}},
+            {id: "v15_o2", textKey: "quizzes.lifeValues.v15.o2", effects: {health_wellbeing: 3}},
+            {id: "v15_o3", textKey: "quizzes.lifeValues.v15.o3", effects: {community_belonging: 2, relationships_family: 1}}
+        ]
+    },
+    {
+        id: "v16_everyday",
+        order: 160,
+        titleKey: "quizzes.lifeValues.v16.title",
+        options: [
+            {id: "v16_o1", textKey: "quizzes.lifeValues.v16.o1", effects: {health_wellbeing: 3}},
+            {id: "v16_o2", textKey: "quizzes.lifeValues.v16.o2", effects: {wealth_comfort: 3}},
+            {id: "v16_o3", textKey: "quizzes.lifeValues.v16.o3", effects: {freedom_autonomy: 2}}
+        ]
+    },
+    {
+        id: "v17_success",
+        order: 170,
+        titleKey: "quizzes.lifeValues.v17.title",
+        options: [
+            {id: "v17_o1", textKey: "quizzes.lifeValues.v17.o1", effects: {achievement_growth: 3}},
+            {id: "v17_o2", textKey: "quizzes.lifeValues.v17.o2", effects: {spirituality_meaning: 3}},
+            {id: "v17_o3", textKey: "quizzes.lifeValues.v17.o3", effects: {recognition_influence: 2}}
+        ]
     }
 ];

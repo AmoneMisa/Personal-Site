@@ -2,52 +2,15 @@
 import { computed } from "vue";
 import { useCountryDestinations } from "~/composables/quizzes/useCountryDestinations";
 import { countryFactsFor } from "~/utils/quizzes/country/countryFacts";
-
-type IndicesNormalized = {
-  income: number | null;
-  education: number | null;
-  qualityOfLife: number | null;
-  safety: number | null;
-  internet?: number | null;
-  unemployment?: number | null;
-  air?: number | null;
-  inequality?: number | null;
-  health?: number | null;
-  transportPublic?: number | null;
-  transportCar?: number | null;
-  remoteWork?: number | null;
-  commuteTime?: number | null;
-  societyInternational?: number | null;
-  langBarrier?: number | null;
-};
-
-type Prices = Record<string, number | null | undefined>;
-
-type IndicesBundle = {
-  key: string;
-  updatedAtISO: string;
-  normalized: IndicesNormalized;
-  prices?: Prices;
-};
-
-type Item = {
-  key: string;
-  titleKey: string;
-  fallbackName: string;
-  estimatedMonthlyUSD: number;
-  why?: string[];
-  match100?: number | null;
-  live100?: number | null;
-  prices?: any;
-};
+import { placeName, STATS_UPDATED, type IndexKey } from "~/utils/quizzes/country/countryTraits";
+import { religionRu } from "~/utils/quizzes/country/religionNames";
+import type { PlaceMatch } from "~/composables/useCountryQuizEngine";
 
 const props = withDefaults(defineProps<{
-  item: Item;
-  indices?: IndicesBundle;
+  item: PlaceMatch;
   showWhy?: boolean;
   showRatings?: boolean;
   removable?: boolean;
-  removeText?: string;
 }>(), {
   showWhy: false,
   showRatings: true,
@@ -56,7 +19,12 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ (e: "remove", key: string): void }>();
 
-const {t} = useI18n();
+const {t, locale} = useI18n();
+const name = computed(() => placeName(props.item, locale.value));
+const isState = computed(() => props.item.key.startsWith("countries.usa."));
+// Vacancies and flats are filtered by country, so a state's link says "USA".
+const countryName = computed(() => (isState.value ? placeName({key: "countries.usa", fallbackName: "USA"}, locale.value) : name.value));
+const indicesTitle = computed(() => t(isState.value ? "quizzes.countryFit.indices.titleState" : "quizzes.countryFit.indices.title"));
 
 // The quiz used to be a dead end: it ranked countries but linked nowhere, so a
 // result could not be acted on. Offer the site's own country-filtered pages, but
@@ -82,7 +50,7 @@ const factBadges = computed<FactBadge[]>(() => {
       label: t(f.seismicRisk === "high" ? "quizzes.countryFit.facts.seismicHigh" : "quizzes.countryFit.facts.seismicModerate"),
     });
   }
-  badges.push({ icon: "i-lucide-landmark", label: f.mainReligion });
+  badges.push({ icon: "i-lucide-landmark", label: locale.value.startsWith("ru") ? religionRu(f.mainReligion) : f.mainReligion });
   badges.push({ icon: "i-lucide-languages", label: t("quizzes.countryFit.facts.languages", { n: f.languagesCount }) });
   badges.push({
     icon: "i-lucide-id-card",
@@ -97,19 +65,6 @@ function fmt100(v: number | null | undefined) {
   return `${Math.round(v)}/100`;
 }
 
-function fmtIndex10(v: number) {
-  if (v === 0) return t("common.noData");
-  return `${v.toFixed(1)}/10`;
-}
-
-function hasAnyIndex(b: IndicesBundle | undefined) {
-  const n = b?.normalized;
-  if (!n) return false;
-  return Object.values(n).some((x) => typeof x === "number" && Number.isFinite(x));
-}
-
-type IndexKey = keyof IndicesNormalized;
-
 type IndexDef = {
   key: IndexKey;
   icon: string;
@@ -119,7 +74,6 @@ type IndexDef = {
 const INDEX_DEFS: IndexDef[] = [
   {key: "income", icon: "i-lucide-dollar-sign", tKey: "quizzes.countryFit.indices.income"},
   {key: "education", icon: "i-lucide-graduation-cap", tKey: "quizzes.countryFit.indices.education"},
-  {key: "qualityOfLife", icon: "i-lucide-sparkles", tKey: "quizzes.countryFit.indices.quality"},
   {key: "safety", icon: "i-lucide-shield", tKey: "quizzes.countryFit.indices.safety"},
 
   {key: "internet", icon: "i-lucide-wifi", tKey: "quizzes.countryFit.indices.internet"},
@@ -129,25 +83,15 @@ const INDEX_DEFS: IndexDef[] = [
   {key: "health", icon: "i-lucide-heart-pulse", tKey: "quizzes.countryFit.indices.health"},
 
   {key: "transportPublic", icon: "i-lucide-train-front", tKey: "quizzes.countryFit.indices.transportPublic"},
-  {key: "transportCar", icon: "i-lucide-car", tKey: "quizzes.countryFit.indices.transportCar"},
   {key: "remoteWork", icon: "i-lucide-laptop", tKey: "quizzes.countryFit.indices.remoteWork"},
   {key: "commuteTime", icon: "i-lucide-timer", tKey: "quizzes.countryFit.indices.commuteTime"},
   {key: "societyInternational", icon: "i-lucide-globe", tKey: "quizzes.countryFit.indices.societyInternational"},
-  {key: "langBarrier", icon: "i-lucide-languages", tKey: "quizzes.countryFit.indices.langBarrier"},
 ];
 
-function isNum(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
-const availableIndices = computed(() => {
-  const n = props.indices?.normalized;
-  if (!n) return [];
-
-  return INDEX_DEFS
-      .map(def => ({def, value: n[def.key]}))
-      .filter((x): x is { def: IndexDef; value: number } => isNum(x.value));
-});
+const availableIndices = computed(() => INDEX_DEFS.flatMap((def) => {
+  const value = props.item.indices[def.key];
+  return value === undefined ? [] : [{def, value}];
+}));
 
 const indexColumns = computed(() => {
   const items = availableIndices.value;
@@ -245,7 +189,7 @@ function fmtPrice(v: number, fmt: PriceDef["fmt"]) {
   return fmt === "usd_m2" ? fmtUSDM2(v) : fmtUSD(v);
 }
 
-function hasAnyPrice(item: Item | undefined) {
+function hasAnyPrice(item: PlaceMatch | undefined) {
   const p = item?.prices;
   if (!p) return false;
   return Object.values(p).some((x) => typeof x === "number" && Number.isFinite(x));
@@ -255,9 +199,10 @@ const availablePrices = computed(() => {
   const p = props.item?.prices;
   if (!p) return [];
 
-  return PRICE_DEFS
-      .map(def => ({ def, value: p[def.key] }))
-      .filter(x => typeof x.value === "number" && Number.isFinite(x.value));
+  return PRICE_DEFS.flatMap((def) => {
+    const value = p[def.key];
+    return value === undefined ? [] : [{def, value}];
+  });
 });
 
 const priceColumns = computed(() => {
@@ -273,7 +218,7 @@ const priceColumns = computed(() => {
   <div class="p-4 rounded-xl border border-[var(--ui-border)] result-card">
     <div class="flex items-start justify-between gap-3">
       <div class="font-black">
-        {{ t(item.titleKey, item.fallbackName) || item.fallbackName }}
+        {{ name }}
       </div>
 
       <button
@@ -291,36 +236,45 @@ const priceColumns = computed(() => {
       {{ t("quizzes.countryFit.monthlyEstimate", { amount: Math.round(item.estimatedMonthlyUSD).toLocaleString("en-US") }) }}
     </div>
 
-    <div v-if="showWhy && item.why?.length" class="text-muted mt-2">
+    <div v-if="showWhy && item.why.length" class="text-muted mt-2">
       • {{ item.why.map((key) => t(`quizzes.countryFit.notes.${key}`)).join(" • ") }}
     </div>
 
-    <div v-if="item.match100 != null || item.live100 != null" class="ratings mt-3">
+    <div v-if="item.suits.length" class="fit fit_good">
+      <Icon name="i-lucide-check" class="i-icon"/>
+      <span>{{ t("quizzes.countryFit.suits") }}: {{ item.suits.map((key) => t(key)).join(", ") }}</span>
+    </div>
+    <div v-if="item.conflicts.length" class="fit fit_bad">
+      <Icon name="i-lucide-minus" class="i-icon"/>
+      <span>{{ t("quizzes.countryFit.conflicts") }}: {{ item.conflicts.map((key) => t(key)).join(", ") }}</span>
+    </div>
+
+    <div v-if="showRatings" class="ratings mt-3">
       <div class="rating" v-if="item.match100 != null">
         <div class="rating__label">{{ t("quizzes.countryFit.rating.match") }}</div>
         <div class="rating__val">{{ fmt100(item.match100) }}</div>
       </div>
-      <div class="rating" v-if="item.live100 != null">
+      <div class="rating" :title="t('quizzes.countryFit.rating.liveHint')">
         <div class="rating__label">{{ t("quizzes.countryFit.rating.live") }}</div>
-        <div class="rating__val">{{ fmt100(item.live100) }}</div>
+        <div class="rating__val">{{ item.live100 == null ? t("common.noData") : fmt100(item.live100) }}</div>
       </div>
     </div>
 
-    <div v-if="hasAnyIndex(indices)" class="indices mt-3">
+    <div v-if="availableIndices.length" class="indices mt-3">
       <button type="button" class="indices__trigger" :aria-label="t('quizzes.countryFit.indices.aria')">
         <Icon name="i-lucide-info" class="i-icon"/>
-        {{ t("quizzes.countryFit.indices.title") }}
+        {{ indicesTitle }}
       </button>
 
       <div class="indices__panel" role="tooltip">
-        <div class="indices__title">{{ t("quizzes.countryFit.indices.title") }}</div>
+        <div class="indices__title">{{ indicesTitle }}</div>
         <div class="indices__col" v-for="(col, ci) in indexColumns" :key="ci">
           <div class="indices__row" v-for="x in col" :key="String(x.def.key)">
             <span class="indices__k">
               <Icon :name="x.def.icon" class="i-icon"/>
               {{ t(x.def.tKey) }}
             </span>
-            <span class="indices__val">{{ fmtIndex10(x.value) }}</span>
+            <span class="indices__val">{{ x.value.toFixed(1) }}/10</span>
           </div>
         </div>
         <div v-if="hasAnyPrice(item)" class="indices__title mt-2">
@@ -338,8 +292,9 @@ const priceColumns = computed(() => {
             </div>
           </div>
         </template>
-        <div class="indices__meta text-muted" v-if="indices?.updatedAtISO">
-          {{ t("quizzes.countryFit.indices.updated") }}: {{ indices!.updatedAtISO.slice(0, 10) }}
+        <div class="indices__meta text-muted">
+          {{ t("quizzes.countryFit.indices.scale") }}
+          {{ t("quizzes.countryFit.indices.updated") }}: {{ STATS_UPDATED }}
         </div>
       </div>
     </div>
@@ -364,7 +319,7 @@ const priceColumns = computed(() => {
           class="result-card__link"
       >
         <Icon :name="link.icon" class="i-icon"/>
-        {{ t(`quizzes.countryFit.explore.${link.id}`, { country: t(item.titleKey, item.fallbackName) || item.fallbackName }) }}
+        {{ t(`quizzes.countryFit.explore.${link.id}`, { country: countryName }) }}
       </NuxtLink>
     </div>
   </div>
@@ -376,6 +331,18 @@ const priceColumns = computed(() => {
   background: var(--bg-panel);
   box-shadow: 0 12px 28px rgba(2, 5, 18, 0.2);
 }
+
+.fit {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.fit .i-icon { flex: none; margin-top: 2px; }
+.fit_good .i-icon { color: #6fd6a3; }
+.fit_bad { color: var(--text-muted, #9ea4c1); }
 
 .result-card__facts {
   display: flex;

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import PageHeader from "~/components/common/PageHeader.vue";
+import QuizProgress from "~/components/quizzes/QuizProgress.vue";
+import {useQuizAnswers} from "~/composables/quizzes/useQuizAnswers";
 import {careerFitQuestions} from "~/utils/quizzes/career/careerFit";
 import {matchProfessions} from "~/composables/useCareerQuizEngine";
 import CareerFitCard from "~/components/quizzes/CareerFitCard.vue";
@@ -11,33 +13,9 @@ useSeoMeta({
   description: () => t("seo.pages.careerFit.description"),
 });
 
-const LS_KEY = "careerFit:answers";
-
-function lsGet<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function lsSet(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Persistence is optional when storage is unavailable or full.
-  }
-}
-
-const answers = ref<Record<string, string>>({});
-onMounted(() => {
-  answers.value = lsGet(LS_KEY, {});
-});
-watch(answers, (v) => lsSet(LS_KEY, v), {deep: true});
+const {answers, answeredCount, total, reset} = useQuizAnswers("careerFit:answers", careerFitQuestions);
 
 const sortedQuestions = computed(() => [...careerFitQuestions].sort((a, b) => a.order - b.order));
-const answeredCount = computed(() => Object.keys(answers.value).length);
 const results = computed(() => matchProfessions(answers.value, 8));
 const hasAnswers = computed(() => answeredCount.value > 0);
 </script>
@@ -57,6 +35,7 @@ const hasAnswers = computed(() => answeredCount.value > 0);
     </div>
 
     <div class="quiz-form-surface">
+      <quiz-progress :answered="answeredCount" :total="total" @reset="reset"/>
       <div class="quiz-questions grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div v-for="q in sortedQuestions" :key="q.id" class="quiz-card">
           <div :id="`${q.id}-title`" class="quiz-card__title">{{ t(q.titleKey) }}</div>
@@ -86,6 +65,7 @@ const hasAnswers = computed(() => answeredCount.value > 0);
 
     <div class="mt-10">
       <div class="text-2xl font-black mb-4">{{ t("quizzes.careerFit.resultsTitle") }}</div>
+      <p v-if="hasAnswers && answeredCount < total" class="text-muted mb-4">{{ t("quizzes.progress.partial") }}</p>
 
       <div v-if="hasAnswers" class="results-grid">
         <career-fit-card v-for="r in results" :key="r.profession.key" :item="r"/>

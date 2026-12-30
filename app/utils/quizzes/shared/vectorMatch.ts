@@ -1,8 +1,5 @@
-// Shared scoring primitives for the simpler (non-country) quizzes: a question
-// answer adds weighted "effects" to axes, and profession/value matching reads
-// those totals back. Kept separate from useCountryQuizEngine.ts, whose
-// distance math is tuned specifically to country/state vectors and sparsity
-// handling that these quizzes don't need.
+// Shared scoring for the profession and life-values quizzes: every answer adds
+// weighted "effects" to axes, and the totals are read back as a profile.
 
 export type Effects<A extends string> = Partial<Record<A, number>>;
 
@@ -21,50 +18,56 @@ export type SimpleQuizQuestion<A extends string> = {
 
 export type AnswerMap = Record<string, string>;
 
+/** Keeps only answers that still exist, whatever a link or storage held. */
+export function validAnswers(value: unknown, questions: ReadonlyArray<{ id: string; options: ReadonlyArray<{ id: string }> }>): AnswerMap {
+    if (typeof value !== "object" || value === null) return {};
+    const source = value as Record<string, unknown>;
+    return Object.fromEntries(questions
+        .filter((question) => question.options.some((option) => option.id === source[question.id]))
+        .map((question) => [question.id, source[question.id] as string]));
+}
+
+/**
+ * How far the answers lean towards each axis compared with answering at random,
+ * in standard deviations. Raw sums cannot be compared: an axis mentioned in five
+ * questions reaches 10 points and one mentioned once stops at 3, so the axis with
+ * more questions used to win whatever the person answered.
+ */
 export function buildAxisProfile<A extends string>(
     axes: readonly A[],
     questions: SimpleQuizQuestion<A>[],
-    answers: AnswerMap
+    answers: AnswerMap,
 ): Record<A, number> {
-    const scores = Object.fromEntries(axes.map((a) => [a, 0])) as Record<A, number>;
-
-    for (const q of questions) {
-        const optionId = answers[q.id];
-        if (!optionId) continue;
-
-        const opt = q.options.find((o) => o.id === optionId);
-        if (!opt) continue;
-
-        for (const [axis, weight] of Object.entries(opt.effects) as Array<[A, number]>) {
-            scores[axis] = (scores[axis] ?? 0) + (weight ?? 0);
+    return Object.fromEntries(axes.map((axis) => {
+        let lean = 0;
+        let variance = 0;
+        for (const question of questions) {
+            const effects = question.options.map((option) => option.effects[axis] ?? 0);
+            const average = effects.reduce((sum, effect) => sum + effect, 0) / effects.length;
+            variance += effects.reduce((sum, effect) => sum + (effect - average) ** 2, 0) / effects.length;
+            const chosen = question.options.findIndex((option) => option.id === answers[question.id]);
+            if (chosen >= 0) lean += effects[chosen]! - average;
         }
-    }
-
-    return scores;
+        return [axis, variance ? lean / Math.sqrt(variance) : 0];
+    })) as Record<A, number>;
 }
 
-// Cosine similarity between the user's profile and a target vector, rescaled
-// from [-1, 1] to a 0..100 "match" percentage. Axes absent from the target
-// are ignored rather than counted as a mismatch, so a profession/value vector
-// only needs to specify the axes it actually cares about.
-export function cosineMatch01to100<A extends string>(
-    profile: Record<A, number>,
-    target: Effects<A>
-): number {
+/**
+ * 0..100 agreement between a profile and a target; 50 is "nothing in common".
+ * The whole profile counts, not only the axes the target names: a one-axis
+ * target used to match any positive answer on that axis at exactly 100.
+ */
+export function cosineMatch01to100<A extends string>(profile: Record<A, number>, target: Effects<A>): number {
     let dot = 0;
-    let magProfile = 0;
-    let magTarget = 0;
-
-    for (const axis of Object.keys(target) as A[]) {
-        const p = profile[axis] ?? 0;
-        const t = target[axis] ?? 0;
-        dot += p * t;
-        magProfile += p * p;
-        magTarget += t * t;
+    let profileSquare = 0;
+    let targetSquare = 0;
+    for (const axis of Object.keys(profile) as A[]) {
+        const own = profile[axis];
+        const wanted = target[axis] ?? 0;
+        dot += own * wanted;
+        profileSquare += own * own;
+        targetSquare += wanted * wanted;
     }
-
-    if (!magProfile || !magTarget) return 50;
-
-    const cos = dot / (Math.sqrt(magProfile) * Math.sqrt(magTarget));
-    return Math.round(((cos + 1) / 2) * 100);
+    if (!profileSquare || !targetSquare) return 50;
+    return Math.round(50 + (50 * dot) / Math.sqrt(profileSquare * targetSquare));
 }

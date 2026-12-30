@@ -1034,9 +1034,6 @@
     "countryFit": {
       "addCountryPlaceholder": "Select a country",
       "addUsaStatePlaceholder": "Select a state",
-      "bestUsStateHint": "Based on your answers and budget",
-      "bestUsStateTitle": "Best US state for your profile",
-      "cityBlockTitle": "Main city (open data)",
       "compareTitle": "Comparison",
       "monthlyEstimate": "~${amount} / month",
       "constraints": {
@@ -1094,17 +1091,16 @@
         "income": "Income potential",
         "inequality": "Equality",
         "internet": "Internet access",
-        "quality": "Quality of life",
         "safety": "Safety",
         "title": "Country indices",
         "unemployment": "Employment",
         "updated": "Updated",
         "transportPublic": "Public transport",
-        "transportCar": "Driving conditions",
         "remoteWork": "Remote work",
         "commuteTime": "Commute time",
         "societyInternational": "International community",
-        "langBarrier": "Language barrier"
+        "scale": "0 to 10 is the place among the other countries or states.",
+        "titleState": "State indices"
       },
       "langLevels": {
         "basic": "Basic",
@@ -1113,13 +1109,10 @@
         "native": "Native",
         "none": "None"
       },
-      "loadingIndices": "Loading indices…",
-      "loadingTeleport": "Loading city data…",
       "manualCountriesCompareTitle": "Countries to compare",
       "manualCountriesEmpty": "Select countries you want to compare.",
       "manualUsaCompareTitle": "States to compare",
       "manualUsaEmpty": "Select states you want to compare.",
-      "medianBlockTitle": "Median (state / country)",
       "noResults": "No suitable countries found for the selected criteria.",
       "prices": {
         "internet60": "Home internet",
@@ -1283,26 +1276,11 @@
       },
       "rating": {
         "live": "Living rating",
-        "match": "Preference match"
+        "match": "Preference match",
+        "liveHint": "Overall living conditions: income, safety, healthcare, education, air. Your answers do not change it."
       },
       "resultsTitle": "Best matches",
       "title": "Which country suits you best?",
-      "tp": {
-        "commute": "Commute",
-        "costOfLiving": "Cost of living",
-        "housing": "Housing",
-        "internet": "Internet",
-        "note": "City indices are based on open data and may differ from real-life expenses.",
-        "safety": "Safety",
-        "tolerance": "Tolerance"
-      },
-      "tpTooltip": {
-        "aria": "Show city modifiers",
-        "multiplier": "Budget multiplier",
-        "note": "Calculated from open city indices: Housing + Cost of living.",
-        "title": "City modifiers"
-      },
-      "tpUnavailable": "No open data available for this city yet.",
       "usaCompareTitle": "Compare USA states",
       "notes": {
         "languagesHard": "Language could be a struggle",
@@ -1311,155 +1289,6 @@
         "remoteAwkward": "Remote work may be awkward on conditions and infrastructure",
         "remoteFine": "Conditions for remote work are usually fine",
         "localWorkHard": "Local work will be hard to find without the language"
-      },
-      "questions": {
-        "q1": {
-          "title": "Climate",
-          "desc": "What weather suits you for most of the year?",
-          "o1": "Warm, with a mild winter",
-          "o2": "Four distinct seasons",
-          "o3": "Cold — I like winter"
-        },
-        "q2": {
-          "title": "Heat and humidity",
-          "desc": "How well do you cope with heat and humidity?",
-          "o1": "Both are fine",
-          "o2": "In moderation",
-          "o3": "Heat and humidity are hard for me"
-        },
-        "q3": {
-          "title": "Safety",
-          "desc": "How important is a high level of safety?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not critical"
-        },
-        "q4": {
-          "title": "Cost of living",
-          "desc": "What matters more — cheaper, or more comfortable but pricier?",
-          "o1": "I want it cheaper",
-          "o2": "A balance",
-          "o3": "Happy to pay for comfort"
-        },
-        "q5": {
-          "title": "Size of the country",
-          "desc": "Does a large territory suit you better, or somewhere compact?",
-          "o1": "Large",
-          "o2": "Doesn't matter",
-          "o3": "Compact"
-        },
-        "q6": {
-          "title": "Ocean or sea nearby",
-          "desc": "How important is living near water?",
-          "o1": "Very important",
-          "o2": "Nice sometimes",
-          "o3": "Not important"
-        },
-        "q7": {
-          "title": "Mountains and forests",
-          "desc": "How important are forests, mountains and nature nearby?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q8": {
-          "title": "Getting around",
-          "desc": "Which way of getting around suits you?",
-          "o1": "On foot and public transport",
-          "o2": "A mix",
-          "o3": "A car is the norm"
-        },
-        "q9": {
-          "title": "Cities",
-          "desc": "What size of city feels right?",
-          "o1": "High-rise megacities",
-          "o2": "Mid-sized cities",
-          "o3": "Small towns and suburbs"
-        },
-        "q10": {
-          "title": "Rules and bureaucracy",
-          "desc": "How do you feel about living somewhere highly regulated?",
-          "o1": "Fine — I like order",
-          "o2": "Neutral",
-          "o3": "I'd rather it were simpler"
-        },
-        "q11": {
-          "title": "Social support",
-          "desc": "How important are social guarantees and support?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q12": {
-          "title": "International environment",
-          "desc": "Do you want a more international environment around you?",
-          "o1": "Yes, very much",
-          "o2": "No strong preference",
-          "o3": "Not really"
-        },
-        "q13": {
-          "title": "Taxes",
-          "desc": "How important are low taxes?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q14": {
-          "title": "Career growth",
-          "desc": "How important are income and career growth prospects?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q15": {
-          "title": "Freedom and openness",
-          "desc": "How important is a liberal, open environment?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q16": {
-          "title": "Cultural change",
-          "desc": "How easily do you adapt to a different culture?",
-          "o1": "Easily",
-          "o2": "Reasonably",
-          "o3": "With difficulty"
-        },
-        "q17": {
-          "title": "Travel",
-          "desc": "Do you want it to be easy to travel to other countries?",
-          "o1": "Yes, important",
-          "o2": "Sometimes",
-          "o3": "Not important"
-        },
-        "q18": {
-          "title": "Healthcare quality",
-          "desc": "How important are strong healthcare and easy access to it?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q19": {
-          "title": "Russian spoken around you",
-          "desc": "How important is it that Russian is widely spoken?",
-          "o1": "Important",
-          "o2": "Preferable, but not critical",
-          "o3": "Not important"
-        },
-        "q20": {
-          "title": "English spoken around you",
-          "desc": "How important is being able to get by in English?",
-          "o1": "Very important",
-          "o2": "Somewhat",
-          "o3": "Not important"
-        },
-        "q21": {
-          "title": "Type of surroundings",
-          "desc": "What kind of surroundings do you prefer?",
-          "o1": "Ocean, sea, rivers",
-          "o2": "Forests, mountains, nature",
-          "o3": "Urban environment"
-        }
       },
       "explore": {
         "jobs": "Jobs in {country}",
@@ -1473,7 +1302,7 @@
         "o3": "Doesn't bother me — I am comfortable with that risk"
       },
       "facts": {
-        "island": "Island nation",
+        "island": "Islands",
         "coastline": "Coastline",
         "volcanic": "Volcanic activity",
         "seismicModerate": "Moderate earthquake risk",
@@ -1483,7 +1312,11 @@
         "residencyModerate": "Residency: moderate process",
         "residencyHard": "Residency: demanding process",
         "residencyNote": "A general impression, not immigration advice — real difficulty depends heavily on your nationality and visa category, and changes over time."
-      }
+      },
+      "noAnswersYet": "Answer at least one question to see matching countries here.",
+      "countriesTitle": "Matching countries",
+      "suits": "Matches",
+      "conflicts": "Does not match"
     },
     "careerFit": {
       "title": "Career Fit",
@@ -1780,6 +1613,24 @@
           "title": "Recognition & Influence",
           "desc": "Being respected and having an impact on others matters to you."
         }
+      },
+      "v15": {
+        "title": "An unexpected bonus. Where does it most likely go?",
+        "o1": "Saved or invested to live more comfortably",
+        "o2": "Health, sport or proper rest",
+        "o3": "Gifts for loved ones or a shared cause"
+      },
+      "v16": {
+        "title": "Which everyday routine suits you best?",
+        "o1": "Sleep, movement and proper food come first",
+        "o2": "I work more so I can afford more",
+        "o3": "Every day is different, no fixed schedule"
+      },
+      "v17": {
+        "title": "What does success mean to you?",
+        "o1": "Reaching hard goals and growing",
+        "o2": "Living in line with myself and my beliefs",
+        "o3": "Being noticed and influencing others"
       }
     },
     "categories": {
@@ -1813,7 +1664,12 @@
     "searchPlaceholder": "Search quizzes…",
     "subtitle": "Short quizzes to help you choose a country, lifestyle, and priorities.",
     "title": "Pick a quiz",
-    "usaCompareTitle": "Compare US states"
+    "usaCompareTitle": "Compare US states",
+    "progress": {
+      "answered": "{answered} of {total} answered",
+      "reset": "Start over",
+      "partial": "The more you answer, the more accurate the result."
+    }
   },
   "seo": {
     "common": {

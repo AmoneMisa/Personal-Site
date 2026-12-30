@@ -4,20 +4,21 @@ import {buildAxisProfile, type AnswerMap} from "~/utils/quizzes/shared/vectorMat
 export type LifeValueResult = {
     key: LifeValueKey;
     score: number;
-    // 0..100, relative to this user's own highest-scoring value (a ranking
-    // profile, not an absolute measure — there's no universal "100" to hit).
+    /** 0..100 between this person's own weakest and strongest value: an order, not a measurement. */
     percent: number;
 };
 
 export function scoreLifeValues(answers: AnswerMap): LifeValueResult[] {
     const profile = buildAxisProfile<LifeValueKey>(LIFE_VALUES, lifeValuesQuestions, answers);
-    const maxScore = Math.max(1, ...Object.values(profile));
+    const scores = Object.values(profile);
+    const lowest = Math.min(...scores);
+    const range = Math.max(...scores) - lowest;
 
     return LIFE_VALUES
         .map((key) => ({
             key,
-            score: profile[key] ?? 0,
-            percent: Math.round(Math.max(0, profile[key] ?? 0) / maxScore * 100)
+            score: profile[key],
+            percent: range ? Math.round(((profile[key] - lowest) / range) * 100) : 0,
         }))
         .sort((a, b) => b.score - a.score);
 }

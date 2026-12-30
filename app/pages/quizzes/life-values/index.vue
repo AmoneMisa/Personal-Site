@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import PageHeader from "~/components/common/PageHeader.vue";
+import QuizProgress from "~/components/quizzes/QuizProgress.vue";
+import {useQuizAnswers} from "~/composables/quizzes/useQuizAnswers";
 import {lifeValuesQuestions} from "~/utils/quizzes/values/lifeValues";
 import {scoreLifeValues} from "~/composables/useLifeValuesQuizEngine";
 import LifeValueBar from "~/components/quizzes/LifeValueBar.vue";
@@ -12,33 +14,10 @@ useSeoMeta({
   description: () => t("seo.pages.lifeValues.description"),
 });
 
-const LS_KEY = "lifeValues:answers";
-
-function lsGet<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function lsSet(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Persistence is optional when storage is unavailable or full.
-  }
-}
-
-const answers = ref<Record<string, string>>({});
-onMounted(() => {
-  answers.value = lsGet(LS_KEY, {});
-});
-watch(answers, (v) => lsSet(LS_KEY, v), {deep: true});
+const {answers, answeredCount, total, reset} = useQuizAnswers("lifeValues:answers", lifeValuesQuestions);
 
 const sortedQuestions = computed(() => [...lifeValuesQuestions].sort((a, b) => a.order - b.order));
-const hasAnswers = computed(() => Object.keys(answers.value).length > 0);
+const hasAnswers = computed(() => answeredCount.value > 0);
 const results = computed(() => scoreLifeValues(answers.value));
 const topValues = computed(() => new Set(results.value.slice(0, 3).map((r) => r.key)));
 
@@ -67,6 +46,7 @@ const suggestCareerFit = computed(() =>
     </div>
 
     <div class="quiz-form-surface">
+      <quiz-progress :answered="answeredCount" :total="total" @reset="reset"/>
       <div class="quiz-questions grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div v-for="q in sortedQuestions" :key="q.id" class="quiz-card">
           <div :id="`${q.id}-title`" class="quiz-card__title">{{ t(q.titleKey) }}</div>
@@ -96,6 +76,7 @@ const suggestCareerFit = computed(() =>
 
     <div class="mt-10">
       <div class="text-2xl font-black mb-4">{{ t("quizzes.lifeValues.resultsTitle") }}</div>
+      <p v-if="hasAnswers && answeredCount < total" class="text-muted mb-4">{{ t("quizzes.progress.partial") }}</p>
 
       <div v-if="hasAnswers" class="values-list">
         <life-value-bar v-for="(r, i) in results" :key="r.key" :item="r" :rank="i + 1"/>

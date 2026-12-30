@@ -1,40 +1,38 @@
 <script setup lang="ts">
 import PageHeader from "~/components/common/PageHeader.vue";
-import {countryFitQuiz} from "~/utils/quizzes/country/countryFit";
-import {matchCountries, type UserProfile} from "~/composables/useCountryQuizEngine";
-import {countries} from "~/utils/quizzes/country/countries";
+import {countryFitQuestions} from "~/utils/quizzes/country/countryFit";
+import {countries, usStates, type CountryEntity} from "~/utils/quizzes/country/countries";
+import {placeName} from "~/utils/quizzes/country/countryTraits";
+import {
+  currentCountryAnswers, matchPlace, rankCountries, rankStates, sanitizeUser, type UserProfile,
+} from "~/composables/useCountryQuizEngine";
+import {readStored, useQuizAnswers, writeStored} from "~/composables/quizzes/useQuizAnswers";
 import CountryFitCard from "~/components/quizzes/CountryFitCard.vue";
+import QuizProgress from "~/components/quizzes/QuizProgress.vue";
 import CustomInput from "~/components/common/CustomInput.vue";
 import CustomCheckbox from "~/components/common/CustomCheckbox.vue";
 
-type IndicesNormalized = {
-  income: number | null;
-  education: number | null;
-  qualityOfLife: number | null;
-  safety: number | null;
-  internet?: number | null;
-  unemployment?: number | null;
-  air?: number | null;
-  inequality?: number | null;
-  health?: number | null;
+const TOP_STATES = 3;
+const LS_KEYS = {
+  selectedUSAStates: "countryFit:selectedUSAStates",
+  selectedCountries: "countryFit:selectedCountries",
+  user: "countryFit:user",
+  answers: "countryFit:answers",
 };
-
-type IndicesBundle = {
-  key: string;
-  updatedAtISO: string;
-  normalized: IndicesNormalized;
-  raw?: unknown;
-};
-
-type BundlesResponse = { items: IndicesBundle[] };
 
 const isShowUSA = ref(true);
 const isShowCountries = ref(true);
-const showedCountriesCount = ref(12);
+const showedCountriesCount = ref<number | string>(12);
+const visibleCountries = computed(() => Math.min(40, Math.max(1, Math.round(Number(showedCountriesCount.value)) || 12)));
 
-const {t} = useI18n();
+const {t, locale} = useI18n();
 const route = useRoute();
 const router = useRouter();
+
+useSeoMeta({
+  title: () => t("seo.pages.countryFit.title"),
+  description: () => t("seo.pages.countryFit.description"),
+});
 
 function encodeProfileToParam(profile: unknown) {
   const json = JSON.stringify(profile) ?? "null";
@@ -47,314 +45,107 @@ function encodeProfileToParam(profile: unknown) {
       .replaceAll("=", "");
 }
 
-function decodeProfileFromParam(s: string) {
-  const padded = s + "===".slice((s.length + 3) % 4);
-  const b64 = padded.replaceAll("-", "+").replaceAll("_", "/");
-  const binary = atob(b64);
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  const json = new TextDecoder().decode(bytes);
-  return JSON.parse(json);
+/** The answers carried by a shared link, or null when there is none or it is damaged. */
+function profileFromLink(): { user?: unknown; answers?: unknown } | null {
+  const raw = Array.isArray(route.query.profile) ? route.query.profile[0] : route.query.profile;
+  if (!raw) return null;
+  try {
+    const binary = atob(raw.replaceAll("-", "+").replaceAll("_", "/"));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const decoded = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof decoded === "object" ? decoded : null;
+  } catch {
+    return null;
+  }
 }
 
-function parseCsvParam(v: unknown): string[] {
-  if (!v) return [];
-  const s = Array.isArray(v) ? String(v[0] ?? "") : String(v);
-  return s.split(",").map(x => x.trim()).filter(Boolean);
-}
-
-function toCsvParam(list: string[]) {
-  return Array.from(new Set(list.map(x => x.trim()).filter(Boolean))).join(",");
-}
+const user = ref<UserProfile>(sanitizeUser(null));
+const {answers, answeredCount, total, reset} = useQuizAnswers(LS_KEYS.answers, countryFitQuestions, () => {
+  const saved = profileFromLink()?.answers ?? readStored(LS_KEYS.answers);
+  return typeof saved === "object" && saved ? currentCountryAnswers(saved as Record<string, string>) : null;
+});
 
 const selectedUSAStates = ref<string[]>([]);
 const selectedCountries = ref<string[]>([]);
-const LS_KEYS = {
-  selectedUSAStates: "countryFit:selectedUSAStates",
-  selectedCountries: "countryFit:selectedCountries",
-  user: "countryFit:user",
-  answers: "countryFit:answers",
-};
 
-function hydrateSelections() {
-  const fromUrlStates = parseCsvParam(route.query.selectedUSAStates);
-  const fromUrlCountries = parseCsvParam(route.query.selectedCountries);
-
-  if (fromUrlStates.length || fromUrlCountries.length) {
-    selectedUSAStates.value = fromUrlStates;
-    selectedCountries.value = fromUrlCountries;
-    return;
-  }
-
-  selectedUSAStates.value = lsGet<string[]>(LS_KEYS.selectedUSAStates, []);
-  selectedCountries.value = lsGet<string[]>(LS_KEYS.selectedCountries, []);
+/** Known places only: a link or an old visit may name one that is gone. */
+function selection(fromLink: unknown, storageKey: string, places: CountryEntity[]) {
+  const link = String((Array.isArray(fromLink) ? fromLink[0] : fromLink) ?? "").split(",").filter(Boolean);
+  const stored = readStored(storageKey);
+  const keys = new Set<unknown>(link.length ? link : Array.isArray(stored) ? stored : []);
+  return places.filter((place) => keys.has(place.key)).map((place) => place.key);
 }
 
-hydrateSelections();
-
-watch(() => route.query.selectedUSAStates, (v) => {
-  const list = parseCsvParam(v);
-  if (list.length) selectedUSAStates.value = list;
-});
-
-watch(() => route.query.selectedCountries, (v) => {
-  const list = parseCsvParam(v);
-  if (list.length) selectedCountries.value = list;
-});
-useSeoMeta({
-  title: () => t("seo.pages.countryFit.title"),
-  description: () => t("seo.pages.countryFit.description"),
-});
-
-const answers = ref<Record<string, string>>({});
-
-const user = ref<UserProfile>({
-  job: {type: "remote"},
-  languages: {ru: "native", en: "intermediate"},
-  family: {status: "single", kidsCount: 0},
-  budget: {monthlyUSD: 2500, includesRent: true},
-});
-
-const appliedFromUrl = ref(false);
+const restored = ref(false);
 onMounted(() => {
-  const p = route.query.profile;
-  const s = Array.isArray(p) ? String(p[0] ?? "") : String(p ?? "");
-
-  if (s) {
-    try {
-      const decoded = decodeProfileFromParam(s);
-      if (decoded?.user) user.value = decoded.user;
-      if (decoded?.answers) answers.value = decoded.answers;
-      else if (!decoded?.user && decoded?.job) user.value = decoded;
-    } catch (e) {
-      console.warn("Failed to decode profile from URL:", e);
-    }
-    appliedFromUrl.value = true;
-    return;
-  }
-
-  const savedUser = lsGet<UserProfile | null>(LS_KEYS.user, null);
-  if (savedUser) user.value = savedUser;
-
-  const savedAnswers = lsGet<Record<string, string> | null>(LS_KEYS.answers, null);
-  if (savedAnswers) answers.value = savedAnswers;
-
-  appliedFromUrl.value = true;
+  user.value = sanitizeUser(profileFromLink()?.user ?? readStored(LS_KEYS.user));
+  selectedUSAStates.value = selection(route.query.selectedUSAStates, LS_KEYS.selectedUSAStates, usStates);
+  selectedCountries.value = selection(route.query.selectedCountries, LS_KEYS.selectedCountries, countries);
+  nextTick(() => { restored.value = true; });
 });
 
-// --------------------
-// Update query (throttled)
-// --------------------
-let qTimer: any = null;
-
-function scheduleQueryUpdate() {
-  if (!appliedFromUrl.value) return;
-  clearTimeout(qTimer);
-  qTimer = setTimeout(() => {
+// The address bar always holds a link that opens the same answers.
+let linkTimer: ReturnType<typeof setTimeout> | undefined;
+watch([user, answers, selectedUSAStates, selectedCountries], () => {
+  if (!restored.value) return;
+  clearTimeout(linkTimer);
+  linkTimer = setTimeout(() => {
     router.replace({
       query: {
         ...route.query,
-        selectedUSAStates: toCsvParam(selectedUSAStates.value) || undefined,
-        selectedCountries: toCsvParam(selectedCountries.value) || undefined,
+        selectedUSAStates: selectedUSAStates.value.join(",") || undefined,
+        selectedCountries: selectedCountries.value.join(",") || undefined,
         profile: encodeProfileToParam({user: user.value, answers: answers.value}),
       },
     });
   }, 250);
-}
+}, {deep: true});
+onBeforeUnmount(() => clearTimeout(linkTimer));
 
-watch(user, scheduleQueryUpdate, {deep: true});
-watch(answers, scheduleQueryUpdate, {deep: true});
-watch(answers, (v) => lsSet(LS_KEYS.answers, v), {deep: true});
-watch(selectedUSAStates, scheduleQueryUpdate, {deep: true});
-watch(selectedCountries, scheduleQueryUpdate, {deep: true});
+watch(user, (value) => writeStored(LS_KEYS.user, value), {deep: true});
+watch(selectedUSAStates, (value) => writeStored(LS_KEYS.selectedUSAStates, value), {deep: true});
+watch(selectedCountries, (value) => writeStored(LS_KEYS.selectedCountries, value), {deep: true});
 
-// --------------------
-// Indices cache
-// --------------------
-const indicesMap = ref<Record<string, IndicesBundle | undefined>>({});
-const activeIndexRequests = ref(0);
-const indicesLoading = computed(() => activeIndexRequests.value > 0);
+const hasAnswers = computed(() => answeredCount.value > 0);
+const countryResults = computed(() => (hasAnswers.value ? rankCountries(answers.value, user.value).slice(0, visibleCountries.value) : []));
+const topUsaStates = computed(() => (hasAnswers.value ? rankStates(answers.value, user.value).slice(0, TOP_STATES) : []));
 
-const loaded = new Set<string>();
-const pending = new Set<string>();
-const retryAfter = new Map<string, number>();
-const INDEX_RETRY_DELAY_MS = 30_000;
-// MAX_INDEX_BATCH_KEYS of the tool backend; a larger request is refused whole.
-const INDEX_BATCH_SIZE = 6;
+// Places picked by hand are shown whatever they cost, best match first.
+const compare = (places: CountryEntity[], keys: string[]) => places
+    .filter((place) => keys.includes(place.key))
+    .map((place) => matchPlace(place, answers.value, user.value))
+    .sort((a, b) => b.score - a.score);
+const comparedCountries = computed(() => compare(countries, selectedCountries.value));
+const comparedStates = computed(() => compare(usStates, selectedUSAStates.value));
 
-async function fetchBundles(keys: string[]) {
-  const res = await $fetch<BundlesResponse>("/api/indices/bundles", {
-    method: "POST",
-    body: {keys, includeRaw: false},
-  });
-
-  for (const b of res.items ?? []) {
-    indicesMap.value[b.key] = b;
-    loaded.add(b.key);
-    retryAfter.delete(b.key);
-  }
-
-  const returned = new Set((res.items ?? []).map((bundle) => bundle.key));
-  for (const k of keys) {
-    if (!returned.has(k)) retryAfter.set(k, Date.now() + INDEX_RETRY_DELAY_MS);
-  }
-}
-
-async function ensureIndices(keys: string[]) {
-  const uniq = Array.from(new Set(keys)).filter(Boolean);
-  const now = Date.now();
-  const toLoad = uniq.filter((k) => !loaded.has(k)
-    && !pending.has(k)
-    && (!retryAfter.has(k) || (retryAfter.get(k) ?? 0) <= now));
-  if (!toLoad.length) return;
-
-  toLoad.forEach((k) => pending.add(k));
-  activeIndexRequests.value += 1;
-
-  // One after another: scores fill in as batches arrive, and a failed batch
-  // costs only its own countries.
-  for (let start = 0; start < toLoad.length; start += INDEX_BATCH_SIZE) {
-    const batch = toLoad.slice(start, start + INDEX_BATCH_SIZE);
-    try {
-      await fetchBundles(batch);
-    } catch (e) {
-      batch.forEach((key) => retryAfter.set(key, Date.now() + INDEX_RETRY_DELAY_MS));
-      console.error("Failed to fetch indices bundles:", e);
-    } finally {
-      batch.forEach((k) => pending.delete(k));
-    }
-  }
-  activeIndexRequests.value = Math.max(0, activeIndexRequests.value - 1);
-}
-
-const resultsAll = computed(() =>
-    matchCountries(countryFitQuiz, answers.value, user.value, indicesMap.value, 999, {
-      selectedUSAStates: selectedUSAStates.value,
-      selectedCountries: selectedCountries.value,
-      usaVariantsLimit: 999,
-    })
-);
-
-const usaGroup = computed(() => resultsAll.value.find((g) => g.base.key === "countries.usa"));
-const results = computed(() =>
-    matchCountries(countryFitQuiz, answers.value, user.value, indicesMap.value, showedCountriesCount.value, {
-      selectedCountries: selectedCountries.value,
-      usaVariantsLimit: 3,
-    })
-);
-
-const filteredResults = computed(() =>
-    results.value.filter((g) => g.base.key !== "countries.usa").slice(0, showedCountriesCount.value)
-);
-const topUsaStates = computed(() => (usaGroup.value?.variants ?? []).slice(0, 3));
-const usaStatesForCompare = computed(() => topUsaStates.value);
-
-watchEffect(() => {
-  const keys: string[] = [];
-
-  for (const g of results.value) {
-    keys.push(g.base.key);
-    if (g.city) keys.push(g.city.key);
-  }
-
-  for (const s of usaStatesForCompare.value) keys.push(s.key);
-
-  for (const k of selectedUSAStates.value) keys.push(k);
-
-  for (const k of selectedCountries.value) keys.push(k);
-
-  ensureIndices(keys);
-});
-
-// --------------------
-// UI helpers
-// --------------------
-
-function lsGet<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function lsSet(key: string, value: any) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Persistence is optional when storage is unavailable or full.
-  }
-}
-
-const usaStateItems = computed(() =>
-    (usaGroup.value?.variants ?? []).map(v => ({
-      label: t(v.titleKey, v.fallbackName) || v.fallbackName,
-      value: v.key,
-    }))
-);
-
-const countryItems = computed(() => {
-  return countries
-      .filter((c: any) => !String(c.key).startsWith("countries.usa."))
-      .map((c: any) => ({
-        label: t(c.titleKey, c.fallbackName) || c.fallbackName,
-        value: c.key,
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-});
-
-// Hide entries that are already added to the compare list so they can't be
-// re-selected as no-ops (and shorten the searchable dropdown).
-const usaStateItemsAvailable = computed(() =>
-    usaStateItems.value.filter(i => !selectedUSAStates.value.includes(i.value))
-);
-
-const countryItemsAvailable = computed(() =>
-    countryItems.value.filter(i => !selectedCountries.value.includes(i.value))
-);
+// Entries already compared leave the list, so they cannot be picked twice.
+const optionsFor = (places: CountryEntity[], taken: string[]) => places
+    .filter((place) => !taken.includes(place.key))
+    .map((place) => ({label: placeName(place, locale.value), value: place.key}))
+    .sort((a, b) => a.label.localeCompare(b.label, locale.value));
+const usaStateItemsAvailable = computed(() => optionsFor(usStates, selectedUSAStates.value));
+const countryItemsAvailable = computed(() => optionsFor(countries, selectedCountries.value));
 
 const addUsaState = ref<string>("");
 const addCountry = ref<string>("");
 
 function addUsaStateToCompare() {
-  const key = String(addUsaState.value || "").trim();
-  if (!key) return;
-
-  const set = new Set(selectedUSAStates.value);
-  set.add(key);
-  selectedUSAStates.value = Array.from(set);
-
+  if (addUsaState.value) selectedUSAStates.value = [...selectedUSAStates.value, addUsaState.value];
   addUsaState.value = "";
 }
 
-function removeUsaState(key: string) {
-  const k = String(key || "").trim();
-  const set = new Set(selectedUSAStates.value);
-  set.delete(k);
-  selectedUSAStates.value = Array.from(set);
-}
-
 function addCountryToCompare() {
-  const key = String(addCountry.value || "").trim();
-  if (!key) return;
-
-  const set = new Set(selectedCountries.value);
-  set.add(key);
-  selectedCountries.value = Array.from(set);
-
+  if (addCountry.value) selectedCountries.value = [...selectedCountries.value, addCountry.value];
   addCountry.value = "";
 }
 
-function removeCountry(key: string) {
-  const set = new Set(selectedCountries.value);
-  set.delete(key);
-  selectedCountries.value = Array.from(set);
+function removeUsaState(key: string) {
+  selectedUSAStates.value = selectedUSAStates.value.filter((selected) => selected !== key);
 }
 
-watch(selectedUSAStates, (v) => lsSet(LS_KEYS.selectedUSAStates, v), {deep: true});
-watch(selectedCountries, (v) => lsSet(LS_KEYS.selectedCountries, v), {deep: true});
-watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
+function removeCountry(key: string) {
+  selectedCountries.value = selectedCountries.value.filter((selected) => selected !== key);
+}
 </script>
 
 <template>
@@ -368,7 +159,7 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
     />
 
     <div class="mb-4 text-muted">
-      {{ t(countryFitQuiz.descriptionKey) }}
+      {{ t("quizzes.countryFit.description") }}
     </div>
 
     <div class="quiz-form-surface">
@@ -487,10 +278,12 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
       </div>
     </div>
 
+    <quiz-progress :answered="answeredCount" :total="total" @reset="reset"/>
+
     <!-- Questions -->
     <div class="quiz-questions grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
       <div
-          v-for="q in [...countryFitQuiz.questions].sort((a, b) => a.order - b.order)"
+          v-for="q in countryFitQuestions"
           :key="q.id"
           class="quiz-card"
       >
@@ -527,9 +320,6 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
     <div class="mt-10">
       <div class="flex items-center justify-between gap-3 mb-4">
         <div class="text-2xl font-black">{{ t("quizzes.countryFit.resultsTitle") }}</div>
-        <div v-if="indicesLoading" class="text-xs text-muted">
-          {{ t("quizzes.countryFit.loadingIndices") }}
-        </div>
       </div>
 
       <!-- Compare block -->
@@ -561,12 +351,11 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
             </u-button>
           </div>
 
-          <div v-if="selectedUSAStates.length" class="mt-4 country-results-grid">
+          <div v-if="comparedStates.length" class="mt-4 country-results-grid">
             <country-fit-card
-                v-for="s in (usaGroup?.variants ?? []).filter(v => selectedUSAStates.includes(v.key))"
+                v-for="s in comparedStates"
                 :key="s.key"
                 :item="s"
-                :indices="indicesMap[s.key]"
                 :removable="true"
                 @remove="removeUsaState"
             />
@@ -600,14 +389,13 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
             </u-button>
           </div>
 
-          <div v-if="selectedCountries.length" class="mt-4 country-results-grid">
+          <div v-if="comparedCountries.length" class="mt-4 country-results-grid">
             <country-fit-card
-                v-for="c in selectedCountries.map(k => resultsAll.find(g => g.base.key === k)?.base).filter(Boolean)"
-                :key="c!.key"
-                :item="c!"
-                :indices="indicesMap[c!.key]"
+                v-for="c in comparedCountries"
+                :key="c.key"
+                :item="c"
                 :removable="true"
-                :showWhy="true"
+                :show-why="true"
                 @remove="removeCountry"
             />
           </div>
@@ -618,7 +406,7 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
         </div>
       </div>
 
-      <div v-if="usaStatesForCompare.length && isShowUSA" class="mb-6">
+      <div v-if="topUsaStates.length && isShowUSA" class="mb-6">
         <div class="font-black text-lg mb-3 flex items-center gap-2">
           <Icon name="i-lucide-flag" class="i-icon"/>
           {{ t("quizzes.countryFit.usaCompareTitle") }}
@@ -626,10 +414,9 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
 
         <div class="country-results-grid">
           <country-fit-card
-              v-for="s in usaStatesForCompare"
+              v-for="s in topUsaStates"
               :key="s.key"
               :item="s"
-              :indices="indicesMap[s.key]"
               :show-ratings="true"
               :show-why="false"
               :removable="false"
@@ -638,25 +425,18 @@ watch(user, (v) => lsSet(LS_KEYS.user, v), {deep: true});
       </div>
 
       <!-- Countries -->
-      <div class="font-black text-lg mb-3 flex items-center gap-2">
-        <Icon name="i-lucide-flag" class="i-icon"/>
-        {{ t("quizzes.countryFit.compareTitle") }}
-      </div>
-      <div v-if="filteredResults.length && isShowCountries" class="country-results-grid">
-        <country-fit-card
-            v-for="g in filteredResults"
-            :key="g.base.key"
-            :item="g.base"
-            :indices="indicesMap[g.base.key]"
-            :show-ratings="true"
-            :show-why="true"
-            :removable="false"
-        />
-      </div>
-
-      <div v-else class="text-muted">
-        {{ t("quizzes.countryFit.noResults") }}
-      </div>
+      <p v-if="!hasAnswers" class="text-muted">{{ t("quizzes.countryFit.noAnswersYet") }}</p>
+      <template v-else-if="isShowCountries">
+        <div class="font-black text-lg mb-3 flex items-center gap-2">
+          <Icon name="i-lucide-globe" class="i-icon"/>
+          {{ t("quizzes.countryFit.countriesTitle") }}
+        </div>
+        <p v-if="answeredCount < total" class="text-muted mb-3">{{ t("quizzes.progress.partial") }}</p>
+        <div v-if="countryResults.length" class="country-results-grid">
+          <country-fit-card v-for="place in countryResults" :key="place.key" :item="place" :show-why="true"/>
+        </div>
+        <p v-else class="text-muted">{{ t("quizzes.countryFit.noResults") }}</p>
+      </template>
     </div>
   </u-container>
 </template>

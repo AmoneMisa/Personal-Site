@@ -35,8 +35,7 @@ function loadFlatCountries() {
  * filters by.
  *
  * `key` is the quiz's own identifier (`countries.ukraine`, or `countries.usa.tx`
- * / `countries.usa.tx.city` for the per-state variants). US state variants all
- * resolve to US; everything else goes through the shared lexicon rather than a
+ * for a US state). States all resolve to US; everything else goes through the shared lexicon rather than a
  * local name→code table.
  */
 export function countryCodeForEntity(key: string, fallbackName: string): string | null {

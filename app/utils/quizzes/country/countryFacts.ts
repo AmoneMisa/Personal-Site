@@ -213,9 +213,25 @@ export const COUNTRY_FACTS: Record<string, CountryFacts> = {
     seychelles: f(true, true, "low", false, "Christian (Catholic)", 3, "moderate"),
 };
 
+// Coast, volcanoes and earthquakes differ from state to state (Wyoming has no
+// sea, Florida no volcanoes); religion, languages and residency are the country's.
+const STATES_ON_THE_OCEAN = new Set([
+    "al", "ak", "ca", "ct", "de", "fl", "ga", "hi", "la", "me", "md", "ma", "ms", "nh", "nj", "ny", "nc", "or", "ri", "sc", "tx", "va", "wa",
+]);
+const STATES_WITH_VOLCANOES = new Set(["ak", "ca", "hi", "or", "wa", "wy"]);
+const STATES_SEISMIC_HIGH = new Set(["ak", "ca", "hi", "nv", "or", "wa"]);
+const STATES_SEISMIC_MODERATE = new Set(["ar", "id", "ky", "mo", "mt", "sc", "tn", "ut", "wy"]);
+
+/** `key` is "countries.japan", or "countries.usa.tx" for a US state. */
 export function countryFactsFor(key: string): CountryFacts | null {
-    const short = key.startsWith("countries.") ? key.slice("countries.".length) : key;
-    // US state variants (countries.usa.tx, .city) share the country-level facts.
-    const base = short.split(".")[0]!;
-    return COUNTRY_FACTS[base] ?? null;
+    const [country = "", state] = key.replace(/^countries\./, "").split(".");
+    const facts = COUNTRY_FACTS[country] ?? null;
+    if (!facts || !state) return facts;
+    return {
+        ...facts,
+        island: state === "hi",
+        coastline: STATES_ON_THE_OCEAN.has(state),
+        volcanic: STATES_WITH_VOLCANOES.has(state),
+        seismicRisk: STATES_SEISMIC_HIGH.has(state) ? "high" : STATES_SEISMIC_MODERATE.has(state) ? "moderate" : "low",
+    };
 }

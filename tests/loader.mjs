@@ -9,7 +9,7 @@
 // ("./hiringCursors"). All three are resolved here so a test can import any
 // server or app module directly, with no build step.
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
@@ -61,5 +61,9 @@ export function resolve(specifier, context, next) {
 /** Components are only passed around in logic tests, so an empty one is enough. */
 export function load(url, context, next) {
   if (url.endsWith('.vue')) return { format: 'module', source: 'export default {}', shortCircuit: true }
+  // Vite imports JSON without the attribute node insists on.
+  if (url.startsWith(pathToFileURL(join(root, 'app')).href) && url.endsWith('.json')) {
+    return { format: 'module', source: `export default ${readFileSync(fileURLToPath(url), 'utf8')}`, shortCircuit: true }
+  }
   return next(url, context)
 }

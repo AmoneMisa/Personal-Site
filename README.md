@@ -27,7 +27,7 @@ Personal-Site/
 ├── backend/             FastAPI helper API (document/media tools)
 ├── i18n/                locale files — the source of all display text
 ├── quizzData/           quiz question sets
-├── scripts/             build and maintenance scripts
+├── scripts/             build and maintenance scripts; `build-country-stats.mjs` refreshes the country quiz data
 ├── public/              static assets
 ├── docs/                site documentation
 ├── tests/               UI/BFF/site regression coverage

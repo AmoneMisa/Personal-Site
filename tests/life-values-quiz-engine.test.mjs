@@ -49,3 +49,22 @@ test('results are sorted descending by score', () => {
     assert.ok(results[i - 1].score >= results[i].score);
   }
 });
+
+test('every value has a comparable chance to come first', async () => {
+  const { lifeValuesQuestions } = await import('~/utils/quizzes/values/lifeValues');
+  const first = new Map();
+  const runs = 2000;
+  let state = 11;
+  for (let run = 0; run < runs; run++) {
+    const answers = Object.fromEntries(lifeValuesQuestions.map((question) => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return [question.id, question.options[Math.floor((state / 2147483648) * question.options.length)].id];
+    }));
+    const [best] = scoreLifeValues(answers);
+    first.set(best.key, (first.get(best.key) ?? 0) + 1);
+  }
+  for (const value of LIFE_VALUES) {
+    const share = (first.get(value) ?? 0) / runs;
+    assert.ok(share > 0.04 && share < 0.14, `${value} comes first in ${(share * 100).toFixed(1)}% of random runs`);
+  }
+});
