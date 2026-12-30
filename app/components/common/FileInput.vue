@@ -27,6 +27,7 @@ const emit = defineEmits<{
   (e: "files", files: File[]): void
 }>()
 
+const {t} = useI18n()
 const inputRef = ref<HTMLInputElement | null>(null)
 const fileNames = ref("")
 const localError = ref<string | null>(null)
@@ -64,7 +65,7 @@ function onChange(e: Event) {
   const res = validateFiles(files)
   if (!res.ok) {
     fileNames.value = ""
-    localError.value = `${(useI18n().t as any)(props.maxBytesErrorKey)} (${formatFileSize(res.file.size)} > ${formatFileSize(props.maxBytes)})`
+    localError.value = `${t(props.maxBytesErrorKey)} (${formatFileSize(res.file.size)} > ${formatFileSize(props.maxBytes)})`
     emit("files", [])
     return
   }

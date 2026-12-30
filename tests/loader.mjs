@@ -57,3 +57,9 @@ export function resolve(specifier, context, next) {
 
   return next(specifier, context)
 }
+
+/** Components are only passed around in logic tests, so an empty one is enough. */
+export function load(url, context, next) {
+  if (url.endsWith('.vue')) return { format: 'module', source: 'export default {}', shortCircuit: true }
+  return next(url, context)
+}

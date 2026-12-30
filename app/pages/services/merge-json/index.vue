@@ -8,7 +8,9 @@ import {useMergeJsonState} from "~/composables/mergeJson/useMergeJsonState";
 const {t} = useI18n();
 
 useServiceSeo("mergeJson");
-const ui = proxyRefs(useMergeJsonState());
+const ui = proxyRefs(useMergeJsonState({
+  inexactNumbers: (numbers) => t("services.mergeJson.errors.inexactNumbers", {numbers}),
+}));
 
 const monacoMode = computed(() => (ui.viewMode === "flat" ? "flat" : "json"));
 </script>
@@ -31,7 +33,6 @@ const monacoMode = computed(() => (ui.viewMode === "flat" ? "flat" : "json"));
             :mode="monacoMode"
             :text="ui.viewTextA"
             :selected-key="ui.selectedKey"
-            :hidden-keys="ui.hiddenKeysA"
             :decorations="ui.decorationsA"
             :reveal-path="ui.revealKey"
             @nav="ui.jumpToMatch"
@@ -44,7 +45,6 @@ const monacoMode = computed(() => (ui.viewMode === "flat" ? "flat" : "json"));
             :mode="monacoMode"
             :model-value="ui.viewMode === 'flat' ? ui.resultTextFlat : ui.resultTextJson"
             :selected-key="ui.selectedKey"
-            :hidden-keys="ui.hiddenKeysR"
             :decorations="ui.decorationsR"
             :reveal-path="ui.revealKey"
             :readonly="false"
@@ -59,7 +59,6 @@ const monacoMode = computed(() => (ui.viewMode === "flat" ? "flat" : "json"));
             :mode="monacoMode"
             :text="ui.viewTextB"
             :selected-key="ui.selectedKey"
-            :hidden-keys="ui.hiddenKeysB"
             :decorations="ui.decorationsB"
             :reveal-path="ui.revealKey"
             @nav="ui.jumpToMatch"

@@ -7,16 +7,24 @@ import {
     collectLeafPaths,
     getByPath,
     setByPath,
+    removeByPath,
+    renameByPath,
+    pickLeaves,
+    sameJson,
+    sortPaths,
+    findInexactNumbers,
     type JsonValue,
+    type PathConflict,
     sortJsonDeep,
     loadJsonFromFile,
-    normalizeLoadedJson, keyExistsOrConflicts,
+    normalizeLoadedJson,
+    keyExistsOrConflicts,
 } from "~/utils/mergeJson/json";
 import {makeDiffSet} from "~/utils/mergeJson/diff";
 import {matchesInPane} from "~/utils/mergeJson/search";
 import {buildAutoResultTree} from "~/utils/mergeJson/autoResult";
 import {fixJsonText} from "~/utils/mergeJson/jsonFix";
-import {parseFlatTextToTree, toFlatText} from "~/utils/mergeJson/flat";
+import {parseFlatTextToTree, parseFlatValueSmart, toFlatText} from "~/utils/mergeJson/flat";
 import RenameModal from "~/components/mergeJson/RenameModal.vue";
 import DeleteBlockModal from "~/components/mergeJson/DeleteBlockModal.vue";
 import {downloadBlob} from "~/utils/files";
@@ -25,10 +33,13 @@ import type {MergeJsonDecoration} from "~/types/mergeJson";
 export type SortMode = "asc" | "desc";
 export type ViewMode = "json" | "tree" | "flat";
 export type Pane = "A" | "B" | "R";
-export type Pick = "AUTO" | "A" | "B" | "EDITED" | "ADDED";
+export type Pick = "A" | "B" | "ADDED";
 export type MergeJsonUi = ShallowUnwrapRef<ReturnType<typeof useMergeJsonState>>;
 
-export function useMergeJsonState() {
+export function useMergeJsonState(options: {
+    /** Warning for numbers the browser rounds; gets their list. */
+    inexactNumbers: (numbers: string) => string;
+}) {
     const viewMode = ref<ViewMode>("json");
     const minify = ref(false);
     const showAddKey = ref(false);
@@ -78,7 +89,7 @@ export function useMergeJsonState() {
         };
     }
 
-    const accept = ".json,.yaml,.yml,.xml,.csv,application/json,text/*";
+    const accept = ".json,application/json";
 
     function jsonStringify(v: any) {
         return minify.value ? JSON.stringify(v) : JSON.stringify(v, null, 2);
@@ -88,28 +99,37 @@ export function useMergeJsonState() {
         buildAutoResultTree(jsonA.value, jsonB.value, truth.value)
     );
 
-    function setResultFromAuto() {
-        const txt = jsonStringify(autoResultTree.value);
-        resultTextJson.value = txt;
-        const parsed = safeParseJson(txt);
-        resultObj.value = parsed.ok ? (parsed.value as JsonValue) : {};
+    // What is being typed in the flat view. The text is kept as typed: rebuilding
+    // it from the parsed result would re-sort lines and re-quote half-typed
+    // values under the cursor. `hidden` holds the lines the view does not show.
+    const flatDraft = shallowRef<{text: string; hidden: string; base: JsonValue} | null>(null);
+    const flatInvalid = ref(false);
+
+    function dropFlatDraft() {
+        flatDraft.value = null;
+        flatInvalid.value = false;
+    }
+
+    /** Every change of the result except typing goes through here. */
+    function commitResult(value: JsonValue, dirty = true) {
+        dropFlatDraft();
+        resultObj.value = value;
+        resultTextJson.value = jsonStringify(value);
         errorR.value = null;
-        isDirty.value = false;
+        isDirty.value = dirty;
+    }
+
+    function setResultFromAuto() {
+        commitResult(cloneDeep(autoResultTree.value), false);
     }
 
     const diffSet = computed(() => makeDiffSet(jsonA.value, jsonB.value));
 
-    const allLeafKeys = computed(() => {
-        const keys = new Set<string>([
-            ...collectLeafPaths(jsonA.value as any),
-            ...collectLeafPaths(jsonB.value as any),
-            ...collectLeafPaths(resultObj.value as any),
-        ]);
-        const arr = Array.from(keys).filter(Boolean);
-        arr.sort((a, b) => a.localeCompare(b));
-        if (sortMode.value === "desc") arr.reverse();
-        return arr;
-    });
+    const allLeafKeys = computed(() => sortPaths([...new Set([
+        ...collectLeafPaths(jsonA.value),
+        ...collectLeafPaths(jsonB.value),
+        ...collectLeafPaths(resultObj.value),
+    ])], sortMode.value));
 
     function match(pane: Pane, path: string) {
         return matchesInPane({
@@ -218,31 +238,13 @@ export function useMergeJsonState() {
         }
     });
 
-    const editedKeys = computed(() => {
-        const set = new Set<string>();
-        for (const k of allLeafKeys.value) {
-            const a = getByPath(autoResultTree.value as any, k);
-            const r = getByPath(resultObj.value as any, k);
-            if (r === undefined && a === undefined) continue;
-            if (String(r ?? "") !== String(a ?? "")) set.add(k);
-        }
-        return set;
-    });
-
-    watch(editedKeys, (s) => {
-        for (const k of s) {
-            if (pickByKey[k] === "A" || pickByKey[k] === "B" || pickByKey[k] === "ADDED") continue;
-            pickByKey[k] = "EDITED";
-        }
-    });
+    const editedKeys = computed(() => new Set(allLeafKeys.value.filter((k) =>
+        !sameJson(getByPath(resultObj.value, k), getByPath(autoResultTree.value, k)))));
 
     function patchResultValue(path: string, value: any) {
         const base = cloneDeep(resultObj.value);
-        setByPath(base as any, path, value);
-        resultTextJson.value = jsonStringify(base);
-        resultObj.value = base as JsonValue;
-        errorR.value = null;
-        isDirty.value = true;
+        setByPath(base, path, cloneDeep(value));
+        commitResult(base);
     }
 
     function useA() {
@@ -278,77 +280,71 @@ export function useMergeJsonState() {
 
     function onFixJson() {
         const r = fixJsonText(resultTextJson.value);
-        if (!r.ok) {
-            errorR.value = r.error;
-            return;
-        }
-        resultTextJson.value = jsonStringify(r.value);
-        resultObj.value = r.value as any;
-        errorR.value = null;
-        isDirty.value = true;
+        if (r.ok) commitResult(r.value);
+        else errorR.value = r.error;
     }
 
     function sortResultNow() {
         const p = safeParseJson(resultTextJson.value.trim() || "{}");
-        if (!p.ok) {
-            errorR.value = p.error;
-            return;
-        }
-        const sorted = sortJsonDeep(p.value, sortMode.value);
-        resultTextJson.value = jsonStringify(sorted);
-        resultObj.value = sorted;
-        errorR.value = null;
-        isDirty.value = true;
+        if (p.ok) commitResult(sortJsonDeep(p.value, sortMode.value));
+        else errorR.value = p.error;
     }
 
-    const viewTextA = computed(() => {
-        const src = onlyDiff.value ? buildDiffOnlyTree(jsonA.value, diffSet.value) : jsonA.value;
-        return viewMode.value === "flat" ? toFlatText(src, sortMode.value) : jsonStringify(src);
-    });
+    const isShown = (path: string) => !onlyDiff.value || diffSet.value.has(path);
 
-    const viewTextB = computed(() => {
-        const src = onlyDiff.value ? buildDiffOnlyTree(jsonB.value, diffSet.value) : jsonB.value;
-        return viewMode.value === "flat" ? toFlatText(src, sortMode.value) : jsonStringify(src);
-    });
+    function viewText(root: JsonValue) {
+        if (viewMode.value === "flat") return toFlatText(root, sortMode.value, isShown);
+        return jsonStringify(onlyDiff.value ? pickLeaves(root, diffSet.value) : root);
+    }
 
-    const resultTextFlat = computed(() => {
-        const src = onlyDiff.value ? buildDiffOnlyTree(resultObj.value, diffSet.value) : resultObj.value;
-        return toFlatText(src, sortMode.value);
-    });
+    const viewTextA = computed(() => viewText(jsonA.value));
+    const viewTextB = computed(() => viewText(jsonB.value));
+    const resultTextFlat = computed(() =>
+        flatDraft.value?.text ?? toFlatText(resultObj.value, sortMode.value, isShown));
+
+    watch([viewMode, sortMode, onlyDiff], () => {
+        if (flatInvalid.value) errorR.value = null;
+        dropFlatDraft();
+    }, {flush: "sync"});
 
     function onResultJsonChange(v: string) {
+        dropFlatDraft();
         resultTextJson.value = v;
+        isDirty.value = true;
         const parsed = safeParseJson(v.trim() || "{}");
         if (!parsed.ok) {
             errorR.value = parsed.error;
-            isDirty.value = true;
             return;
         }
         resultObj.value = parsed.value as JsonValue;
         errorR.value = null;
-        isDirty.value = true;
     }
 
     function onResultFlatChange(v: string) {
-        const parsed = parseFlatTextToTree(v);
+        // Taken once per editing session: later the half-typed keys are part of
+        // the result and would be mistaken for hidden lines.
+        const {hidden, base} = flatDraft.value ?? {
+            hidden: toFlatText(resultObj.value, "asc", (path) => !isShown(path)),
+            base: resultObj.value,
+        };
+        flatDraft.value = {text: v, hidden, base};
+        isDirty.value = true;
+        // The typed lines go first so an error names the line the visitor sees.
+        const parsed = parseFlatTextToTree(hidden ? `${v}\n${hidden}` : v, base);
+        flatInvalid.value = !parsed.ok;
         if (!parsed.ok) {
             errorR.value = parsed.error;
-            isDirty.value = true;
             return;
         }
         resultTextJson.value = jsonStringify(parsed.value);
         resultObj.value = parsed.value;
         errorR.value = null;
-        isDirty.value = true;
     }
 
     function onMinifyToggle(v: boolean) {
         minify.value = v;
         const p = safeParseJson(resultTextJson.value.trim() || "{}");
-        if (!p.ok) return;
-        resultTextJson.value = jsonStringify(p.value);
-        resultObj.value = p.value as JsonValue;
-        errorR.value = null;
+        if (p.ok) commitResult(p.value, isDirty.value);
     }
 
     function setSort(mode: SortMode) {
@@ -356,55 +352,39 @@ export function useMergeJsonState() {
         sortResultNow();
     }
 
-    function hiddenKeysForPane(pane: Pane) {
-        const keys = allLeafKeys.value;
-        return keys.filter((k) => {
-            if (onlyDiff.value && !diffSet.value.has(k)) return true;
-            return !!(query.value.trim() && !match(pane, k));
-
-        });
-    }
-
-    const hiddenKeysA = computed(() => hiddenKeysForPane("A"));
-    const hiddenKeysB = computed(() => hiddenKeysForPane("B"));
-    const hiddenKeysR = computed(() => hiddenKeysForPane("R"));
-
-    function isDiffLocal(path: string) {
-        const a = getByPath(jsonA.value as any, path);
-        const b = getByPath(jsonB.value as any, path);
-        if (a === undefined && b === undefined) return false;
-        return JSON.stringify(a) !== JSON.stringify(b);
-    }
-
     function decoForPane(pane: Pane): MergeJsonDecoration[] {
         const out: MergeJsonDecoration[] = [];
         const keys = allLeafKeys.value;
 
         const q = query.value.trim();
-        const found = q ? getMatches(pane) : [];
+        const found = new Set(q ? getMatches(pane) : []);
 
         for (const k of keys) {
-            if (found.length && found.includes(k)) out.push({ path: k, kind: "find" });
+            if (found.has(k)) out.push({ path: k, kind: "find" });
 
             if (addedKeys.has(k) || pickByKey[k] === "ADDED") {
                 if (pane === "R") out.push({path: k, kind: "added"});
                 continue;
             }
 
-            if (editedKeys.value.has(k) || pickByKey[k] === "EDITED") {
+            const valueA = getByPath(jsonA.value, k);
+            const valueB = getByPath(jsonB.value, k);
+            const pick = pickByKey[k];
+
+            // Resolved by hand, and not changed again since.
+            if ((pick === "A" || pick === "B") && diffSet.value.has(k)
+                && sameJson(getByPath(resultObj.value, k), pick === "A" ? valueA : valueB)) {
+                out.push({path: k, kind: "conflict"});
+                continue;
+            }
+
+            if (editedKeys.value.has(k)) {
                 if (pane === "R") out.push({path: k, kind: "edited"});
                 continue;
             }
 
-            const hasA = getByPath(jsonA.value as any, k) !== undefined;
-            const hasB = getByPath(jsonB.value as any, k) !== undefined;
-
-            const conflictPicked =
-                isDiffLocal(k) && (pickByKey[k] === "A" || pickByKey[k] === "B");
-            if (conflictPicked) {
-                out.push({path: k, kind: "conflict"});
-                continue;
-            }
+            const hasA = valueA !== undefined;
+            const hasB = valueB !== undefined;
 
             const onlyAKey = hasA && !hasB;
             const onlyBKey = hasB && !hasA;
@@ -430,88 +410,65 @@ export function useMergeJsonState() {
         selectedKey.value = (k || "").trim();
     }
 
+    function conflictMessage(conflict: Exclude<PathConflict, {ok: true}>, key: string) {
+        if (conflict.reason === "exists") return `Key already exists: ${key}`;
+        if (conflict.reason === "prefixIsValue") return `Cannot create "${key}": "${conflict.at}" is a value`;
+        return "Invalid key";
+    }
+
     function onAddKey(payload: { key: string; value: string }) {
         const key = payload.key.trim();
         if (!key) return;
 
-        const chk = keyExistsOrConflicts(resultObj.value, key);
-        if (!chk.ok) {
-            if (chk.reason === "exists") errorR.value = `Key already exists: ${key}`;
-            else if (chk.reason === "prefixIsValue") errorR.value = `Cannot create "${key}": "${(chk as any).at}" is a value`;
-            else if (chk.reason === "wouldShadowTree") errorR.value = `Cannot create "${key}": it would replace an existing object`;
-            else errorR.value = "Invalid key";
-            return;
-        }
-
-        const v = payload.value.trim() || "null";
-        const parsed = safeParseJson(v);
-        if (!parsed.ok) {
-            errorR.value = parsed.error;
+        const conflict = keyExistsOrConflicts(resultObj.value, key);
+        if (!conflict.ok) {
+            errorR.value = conflictMessage(conflict, key);
             return;
         }
 
         addedKeys.add(key);
         pickByKey[key] = "ADDED";
-        patchResultValue(key, normalizeLoadedJson(parsed.value));
+        patchResultValue(key, payload.value.trim() ? parseFlatValueSmart(payload.value) : null);
         selectedKey.value = key;
+    }
+
+    /** Marks belong to a path, so they go when the path does. */
+    function forgetMarks(path: string) {
+        const gone = (key: string) => key === path || key.startsWith(`${path}.`);
+        for (const key of Object.keys(pickByKey)) if (gone(key)) Reflect.deleteProperty(pickByKey, key);
+        for (const key of [...addedKeys]) if (gone(key)) addedKeys.delete(key);
     }
 
     function applyRename(fromPrefix: string, toPrefix: string) {
         const from = fromPrefix.trim();
         const to = toPrefix.trim();
-        if (!from || !to) return;
-
-        const base: any = cloneDeep(resultObj.value);
-
-        const keys = collectLeafPaths(base);
-        const affected = keys.filter((k) => k === from || k.startsWith(from + "."));
-
-        for (const k of affected) {
-            const v = getByPath(base, k);
-            const rest = k === from ? "" : k.slice(from.length + 1);
-            const nk = rest ? `${to}.${rest}` : to;
-
-            setByPath(base, nk, v);
-
-            const parts = k.split(".").filter(Boolean);
-            const last = parts.pop();
-            const parent = getByPath(base, parts.join("."));
-            if (parent && typeof parent === "object" && last) Reflect.deleteProperty(parent, last);
+        const base = cloneDeep(resultObj.value);
+        const result = renameByPath(base, from, to);
+        if (!result.ok) {
+            errorR.value = conflictMessage(result, to);
+            return;
         }
-
-        resultObj.value = base as JsonValue;
-        resultTextJson.value = jsonStringify(base);
-        errorR.value = null;
-        isDirty.value = true;
+        forgetMarks(from);
+        commitResult(base);
+        selectedKey.value = to;
     }
 
     function deleteBlock(path: string) {
-        const p = path.trim();
-        if (!p) return;
-
-        const base: any = cloneDeep(resultObj.value);
-
-        const parts = p.split(".").filter(Boolean);
-        const last = parts.pop();
-        const parent = getByPath(base, parts.join("."));
-        if (parent && typeof parent === "object" && last) Reflect.deleteProperty(parent, last);
-
-        resultObj.value = base as JsonValue;
-        resultTextJson.value = jsonStringify(base);
-        errorR.value = null;
-        isDirty.value = true;
+        const base = cloneDeep(resultObj.value);
+        if (!removeByPath(base, path.trim())) return;
+        forgetMarks(path.trim());
+        commitResult(base);
     }
 
     const canRename = computed(() => !!selectedKey.value);
     const canDeleteBlock = computed(() => !!selectedKey.value);
 
-    const canDownload = computed(() => {
-        const p = safeParseJson(resultTextJson.value.trim() || "{}");
-        return p.ok;
-    });
+    // An unfinished flat line leaves the last valid JSON behind; do not offer it.
+    const canDownload = computed(() =>
+        !flatInvalid.value && safeParseJson(resultTextJson.value.trim() || "{}").ok);
 
     function download(opts: { filename: string }) {
-        const blob = new Blob([resultTextJson.value], {type: "application/json;charset=utf-8"});
+        const blob = new Blob([resultTextJson.value.trim() || "{}"], {type: "application/json;charset=utf-8"});
         downloadBlob(blob, opts.filename || "merged.json");
     }
 
@@ -521,51 +478,37 @@ export function useMergeJsonState() {
         onFixJson();
     }
 
-    async function onFilesA(files: File[]) {
-        errorA.value = null;
+    // Files as loaded. How a flat file is read depends on the other one, so both
+    // are looked at again whenever either changes.
+    let rawA: JsonValue = {};
+    let rawB: JsonValue = {};
+
+    async function loadInto(side: Truth, files: File[]) {
+        const error = side === "A" ? errorA : errorB;
+        error.value = null;
+        const file = files[0];
+        if (!file) return;
         try {
-            const file = files[0];
-            if (!file) return;
-            const {obj} = await loadJsonFromFile(file);
-            jsonA.value = normalizeLoadedJson(obj) as JsonValue;
+            const {obj, text} = await loadJsonFromFile(file);
+            if (side === "A") rawA = obj;
+            else rawB = obj;
+            jsonA.value = normalizeLoadedJson(rawA, rawB);
+            jsonB.value = normalizeLoadedJson(rawB, rawA);
+            const inexact = findInexactNumbers(text);
+            if (inexact.length) error.value = options.inexactNumbers(inexact.join(", "));
         } catch (e: any) {
-            errorA.value = e?.message || "Invalid file";
+            error.value = e?.message || "Invalid file";
         }
     }
 
-    async function onFilesB(files: File[]) {
-        errorB.value = null;
-        try {
-            const file = files[0];
-            if (!file) return;
-            const {obj} = await loadJsonFromFile(file);
-            jsonB.value = normalizeLoadedJson(obj) as JsonValue;
-        } catch (e: any) {
-            errorB.value = e?.message || "Invalid file";
-        }
-    }
+    const onFilesA = (files: File[]) => loadInto("A", files);
+    const onFilesB = (files: File[]) => loadInto("B", files);
 
-    function buildDiffOnlyTree(root: any, diff: Set<string>) {
-        const walk = (node: any, prefix = ""): any => {
-            if (node == null || typeof node !== "object" || Array.isArray(node)) {
-                return prefix && diff.has(prefix) ? node : undefined;
-            }
-
-            const out: Record<string, any> = {};
-            for (const [k, v] of Object.entries(node)) {
-                if (k === "_meta") continue;
-                const p = prefix ? `${prefix}.${k}` : k;
-                const child = walk(v, p);
-                if (child !== undefined) out[k] = child;
-            }
-
-            return Object.keys(out).length ? out : undefined;
-        };
-
-        return walk(root, "") ?? {};
-    }
-
-    watch([jsonA, jsonB, truth], () => setResultFromAuto(), {deep: true, immediate: true});
+    watch([jsonA, jsonB], () => {
+        for (const k of Object.keys(pickByKey)) Reflect.deleteProperty(pickByKey, k);
+        addedKeys.clear();
+    });
+    watch([jsonA, jsonB, truth], () => setResultFromAuto(), {immediate: true});
 
     useToolDraft({
         storageKey: "services:merge-json:v1",
@@ -585,8 +528,8 @@ export function useMergeJsonState() {
             added: [...addedKeys],
         }),
         restore: async (draft) => {
-            jsonA.value = draft.jsonA ?? {};
-            jsonB.value = draft.jsonB ?? {};
+            jsonA.value = rawA = draft.jsonA ?? {};
+            jsonB.value = rawB = draft.jsonB ?? {};
             if (draft.truth) truth.value = draft.truth;
             if (draft.viewMode) viewMode.value = draft.viewMode;
             if (draft.sortMode) sortMode.value = draft.sortMode;
@@ -631,9 +574,6 @@ export function useMergeJsonState() {
         viewTextA,
         viewTextB,
         resultTextFlat,
-        hiddenKeysA,
-        hiddenKeysB,
-        hiddenKeysR,
         decorationsA,
         decorationsB,
         decorationsR,

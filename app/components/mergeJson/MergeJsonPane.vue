@@ -8,7 +8,6 @@ type Props = {
   modelValue?: string;
   text?: string;
   selectedKey?: string;
-  hiddenKeys?: string[];
   decorations?: MergeJsonDecoration[];
   revealPath?: string | null;
   readonly?: boolean;
@@ -20,7 +19,6 @@ withDefaults(defineProps<Props>(), {
   modelValue: undefined,
   text: "",
   selectedKey: "",
-  hiddenKeys: () => [],
   decorations: () => [],
   revealPath: null,
   readonly: true,
@@ -51,7 +49,6 @@ defineEmits<{
             :model-value="modelValue"
             :text="text"
             :selected-key="selectedKey"
-            :hidden-keys="hiddenKeys"
             :decorations="decorations"
             :reveal-path="revealPath"
             :readonly="readonly"

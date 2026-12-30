@@ -161,6 +161,12 @@ export function shapeResponse(raw: any, requestedSources: string[]): any {
   return data
 }
 
+export function shapeMapCards(raw: any): any[] {
+  return Array.isArray(raw?.cards)
+    ? raw.cards.map((card: any) => typeof card?.photo === 'string' ? { ...card, photo: rewritePhoto(card.photo) } : card)
+    : []
+}
+
 // Map points are fetched through a compact upstream response instead of the
 // regular listing feed. Keep their Telegram media on the exact same proxy path
 // as list cards and detail galleries.

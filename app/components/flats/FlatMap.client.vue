@@ -6,6 +6,8 @@ import { stableQueryKey } from "~/utils/stableQueryKey";
 import { useFlatMapFeed } from "~/composables/flats/useFlatMapFeed";
 import { hasOpenModalDialogs } from "~/utils/modalDialog";
 import { selectFlatMapPoints } from "~/utils/flats/mapPoints";
+import { clusterMapPoints, drawInFrames, type MapCluster } from "~/utils/flats/mapClusters";
+import { useFlatMapCards } from "~/composables/flats/useFlatMapCards";
 import { flatGeoEntities, type FlatGeoEntity } from "~/utils/flats/geoEntities";
 import { fetchGeoCity } from "~/composables/flats/useGeoCityCatalog";
 import { mapText, districtLabel } from "~/utils/flats/mapContent";
@@ -34,6 +36,7 @@ interface FlatPoint {
   lng: number;
   title: string;
   priceLabel?: string;
+  publicId?: number | null;
   photo?: string;
   source?: string;
   country?: string;
@@ -124,7 +127,7 @@ const emit = defineEmits<{
   (e: "area-change", points: Array<{ lat: number; lng: number }>): void;
   (e: "bounds-change", bounds: { south: number; west: number; north: number; east: number } | null): void;
   (e: "zone-select", payload: { kind: ZoneKind; name: string; radiusM?: number }): void;
-  (e: "city-select" | "metro-toggle", name: string): void;
+  (e: "metro-toggle", name: string): void;
   (e: "metro-shape", shape: { radiusM: number; bearingFrom?: number; bearingTo?: number }): void;
   (e: "radius-center-change", point: SearchRadiusCenter | null): void;
   (e: "radius-change", radiusM: number): void;
@@ -338,6 +341,7 @@ function shapeMapPoints(data: FlatMapFeedResult | undefined): FlatPoint[] {
         lng: Number(point.lng),
         title: point.title || "",
         priceLabel: fallbackPriceLabel(point),
+        publicId: point.publicId ?? null,
         photo: raw.photo || undefined,
         district: raw.district || null,
         residenceComplex: raw.residenceComplex || null,
@@ -522,6 +526,13 @@ const visibleRadialItems = computed(() => {
   const start = current.page * RADIAL_PAGE_SIZE;
   return current.items.slice(start, start + RADIAL_PAGE_SIZE);
 });
+// Points arrive without titles and photos; whatever is on screen asks for its own.
+const { cards: mapCards, load: loadMapCards } = useFlatMapCards();
+function withCard<T extends FlatPoint>(point: T): T {
+  const card = point.publicId ? mapCards.value.get(point.publicId) : undefined;
+  return card ? { ...point, title: point.title || card.title, photo: point.photo || card.photo || undefined } : point;
+}
+watch(visibleRadialItems, (items) => { void loadMapCards(items); });
 const radialPageLabel = computed(() => radial.value ? `${radial.value.page + 1}/${radialPageCount.value}` : "");
 const selectedMetros = computed(() => props.selectedMetros || []);
 
@@ -558,10 +569,11 @@ const districtPanel = computed(() => {
     count: points.length,
     currency,
     median: districtMedian,
-    best,
+    best: best && withCard(best),
     bestRatio: Number.isFinite(bestRatio) ? bestRatio : null,
   };
 });
+watch(() => districtPanel.value?.best, (best) => { if (best) void loadMapCards([best]); });
 
 function formatMoney(value: number | null, currency: string): string {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -705,67 +717,73 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === "Escape" && expanded.value) void setExpanded(false);
 }
 
-interface Cluster { lat: number; lng: number; items: FlatPoint[] }
+type Cluster = MapCluster<FlatPoint>;
 
-function clusterPoints(): Cluster[] {
-  type Cell = { x: number; y: number; latSum: number; lngSum: number; items: FlatPoint[] };
-  const clusters: Cell[] = [];
-  const grid = new Map<string, Cell[]>();
-  for (const p of renderedPoints.value) {
-    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
-    const pt = map.latLngToContainerPoint([p.lat, p.lng]);
-    const cellX = Math.floor(pt.x / CLUSTER_PX);
-    const cellY = Math.floor(pt.y / CLUSTER_PX);
-    let placed: Cell | undefined;
-    for (let dx = -1; dx <= 1 && !placed; dx++) {
-      for (let dy = -1; dy <= 1 && !placed; dy++) {
-        for (const c of grid.get(`${cellX + dx}:${cellY + dy}`) || []) {
-          const ox = c.x - pt.x;
-          const oy = c.y - pt.y;
-          if (ox * ox + oy * oy <= CLUSTER_PX * CLUSTER_PX) { placed = c; break; }
-        }
-      }
-    }
-    if (placed) {
-      placed.items.push(p);
-      placed.latSum += p.lat;
-      placed.lngSum += p.lng;
-      continue;
-    }
-    const created: Cell = { x: pt.x, y: pt.y, latSum: p.lat, lngSum: p.lng, items: [p] };
-    clusters.push(created);
-    const key = `${cellX}:${cellY}`;
-    const bucket = grid.get(key);
-    if (bucket) bucket.push(created); else grid.set(key, [created]);
-  }
-  return clusters.map((c) => ({ lat: c.latSum / c.items.length, lng: c.lngSum / c.items.length, items: c.items }));
-}
+let clusters: Cluster[] = [];
+const drawnMarkers = new Map<string, { marker: LeafletNS.Marker; look: string; cluster: Cluster }>();
+let stopDrawing: (() => void) | null = null;
+
+const clusterKey = (c: Cluster) => `${c.lat.toFixed(6)}:${c.lng.toFixed(6)}`;
 
 function renderMarkers() {
-  const L = Leaflet;
-  if (!map || !layer || !L) return;
-  layer.clearLayers();
+  if (!map || !layer) return;
   closeRadial();
-  for (const c of clusterPoints()) {
-    const count = c.items.length;
-    const multi = count > 1;
-    const size = multi ? (count >= 100 ? 36 : 32) : 16;
-    const tone = priceToneForItems(c.items);
-    const icon = L.divIcon({
-      className: "flat-cluster-wrap",
-      html: `<span class="flat-cluster${multi ? " flat-cluster_multi" : ""}" style="--cluster-tone:${toneCss(tone)}">${multi ? count : ""}</span>`,
-      iconSize: [size, size],
-      iconAnchor: [size / 2, size / 2],
-    });
-    // Listing clusters are the map's primary actionable content. Without this
-    // offset, Leaflet's default y-position z-ordering lets a metro/amenity
-    // marker that happens to sit near a cluster win the stack and silently
-    // swallow clicks meant for the cluster underneath it.
-    const marker = L.marker([c.lat, c.lng], { icon, zIndexOffset: 1000 });
-    nameMarker(marker, multi ? String(count) : String(c.items[0]?.title || ""));
-    marker.on("click", (event: any) => handleLayerClick(event, () => openCluster(c)));
-    marker.addTo(layer);
+  clusters = clusterMapPoints(renderedPoints.value, (point) => map.latLngToContainerPoint([point.lat, point.lng]), CLUSTER_PX);
+  drawVisibleMarkers();
+}
+
+/**
+ * Thousands of markers outside the view cost as much as the visible ones, so
+ * only the view and a margin around it are drawn; panning adds the rest. Markers
+ * that did not change stay in place, so a refresh of the data does not blink.
+ */
+function drawVisibleMarkers() {
+  if (!map || !layer) return;
+  stopDrawing?.();
+  const area = map.getBounds().pad(.5);
+  const visible = clusters.filter((c) => area.contains([c.lat, c.lng]));
+  const keep = new Set(visible.map(clusterKey));
+  for (const [key, { marker }] of drawnMarkers) {
+    if (keep.has(key)) continue;
+    marker.remove();
+    drawnMarkers.delete(key);
   }
+  stopDrawing = drawInFrames(visible, drawCluster);
+}
+
+function drawCluster(c: Cluster) {
+  const L = Leaflet;
+  if (!L || !layer) return;
+  const key = clusterKey(c);
+  const count = c.items.length;
+  const multi = count > 1;
+  const tone = priceToneForItems(c.items);
+  const look = `${count}:${tone}`;
+  const current = drawnMarkers.get(key);
+  if (current?.look === look) {
+    current.cluster = c;
+    return;
+  }
+  current?.marker.remove();
+
+  const size = multi ? (count >= 100 ? 36 : 32) : 16;
+  const icon = L.divIcon({
+    className: "flat-cluster-wrap",
+    html: `<span class="flat-cluster${multi ? " flat-cluster_multi" : ""}" style="--cluster-tone:${toneCss(tone)}">${multi ? count : ""}</span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+  // Listing clusters are the map's primary actionable content. Without this
+  // offset, Leaflet's default y-position z-ordering lets a metro/amenity
+  // marker that happens to sit near a cluster win the stack and silently
+  // swallow clicks meant for the cluster underneath it.
+  const marker = L.marker([c.lat, c.lng], { icon, zIndexOffset: 1000 });
+  const drawn = { marker, look, cluster: c };
+  const [only] = c.items;
+  nameMarker(marker, multi ? String(count) : String(only?.title || only?.priceLabel || ""));
+  marker.on("click", (event: any) => handleLayerClick(event, () => openCluster(drawn.cluster)));
+  marker.addTo(layer);
+  drawnMarkers.set(key, drawn);
 }
 
 function renderFocusedPoint() {
@@ -990,7 +1008,6 @@ function emitZoneSelect(kind: ZoneKind, name: string, radiusM?: number) {
 }
 
 const REGION_SELECT_RATIO = .5;
-const CITY_SELECT_RATIO = .65;
 
 interface LatLngBox { minLat: number; maxLat: number; minLng: number; maxLng: number }
 
@@ -1026,12 +1043,11 @@ let regionAutoSet = false;
 let regionAboveThreshold = false;
 let lastAutoRegionName = "";
 let suppressRegionWatch = false;
-let cityAutoSet = false;
-let cityAboveThreshold = false;
-let suppressCityWatch = false;
 
 /** Bbox-ratio zoom heuristic, not true polygon clipping -- cheap and good enough
- *  to decide when the viewport is "mostly" a region/city rather than exact area. */
+ *  to decide when the viewport is "mostly" a region rather than exact area.
+ *  The city is left alone: its outline is known only once the visitor has picked
+ *  it, so there is nothing to detect, and zooming in used to clear their choice. */
 function evaluateAutoZoneFilters() {
   if (!map) return;
   const bounds = map.getBounds();
@@ -1050,9 +1066,13 @@ function evaluateAutoZoneFilters() {
   if (bestRegion && bestRegion.ratio >= REGION_SELECT_RATIO) {
     if (!regionAboveThreshold || bestRegion.zone.name !== lastAutoRegionName) {
       lastAutoRegionName = bestRegion.zone.name;
-      regionAutoSet = true;
-      suppressRegionWatch = true;
-      emit("zone-select", { kind: "region", name: bestRegion.zone.name });
+      // A region that is already selected (a saved search, a link) stays the
+      // visitor's: zooming in must not clear it.
+      if (props.selectedRegion !== bestRegion.zone.name) {
+        regionAutoSet = true;
+        suppressRegionWatch = true;
+        emit("zone-select", { kind: "region", name: bestRegion.zone.name });
+      }
     }
     regionAboveThreshold = true;
   } else {
@@ -1062,25 +1082,6 @@ function evaluateAutoZoneFilters() {
       emit("zone-select", { kind: "region", name: "" });
     }
     regionAboveThreshold = false;
-  }
-
-  const city = props.cityZone;
-  const cityBox = city?.boundary ? geoBBox(city.boundary) : null;
-  const cityRatio = cityBox ? bboxVisibleRatio(cityBox, viewBox) : 0;
-  if (cityBox && cityRatio >= CITY_SELECT_RATIO) {
-    if (!cityAboveThreshold) {
-      cityAutoSet = true;
-      suppressCityWatch = true;
-      emit("city-select", city!.name);
-    }
-    cityAboveThreshold = true;
-  } else {
-    if (cityAboveThreshold && cityAutoSet) {
-      cityAutoSet = false;
-      suppressCityWatch = true;
-      emit("city-select", "");
-    }
-    cityAboveThreshold = false;
   }
 }
 
@@ -1118,7 +1119,9 @@ function focusZone(zone: FlatMapZone) {
     map.flyToBounds(Leaflet.geoJSON(focusBoundary as any).getBounds(), { padding: [42, 42], maxZoom: 15, duration: .65 });
   } else map.flyTo([zone.lat, zone.lng], kindZoom(zone), { animate: true, duration: .65 });
 }
-function kindZoom(zone: FlatMapZone): number { return zone.radiusM >= 1200 ? 13 : zone.radiusM >= 500 ? 14 : 15; }
+const CITY_ZOOM = 11;
+/** Most cities arrive as a bare centre with a token radius; frame the whole city, not its central block. */
+function kindZoom(zone: FlatMapZone): number { if (zone.id === props.cityZone?.id) return CITY_ZOOM; return zone.radiusM >= 1200 ? 13 : zone.radiusM >= 500 ? 14 : 15; }
 
 function renderZoneShape(layerGroup: any, zone: FlatMapZone, kind: ZoneKind, style: Record<string, unknown>) {
   const L = Leaflet;
@@ -1450,10 +1453,13 @@ onMounted(async () => {
   el.value.addEventListener("mouseleave", deactivateScroll);
   map.on("zoomend", renderMarkers); map.on("movestart", closeRadial); map.on("zoomstart", closeRadial);
   map.on("zoomend", evaluateAutoZoneFilters); map.on("moveend", evaluateAutoZoneFilters);
-  map.on("moveend", emitViewBounds);
+  map.on("moveend", emitViewBounds); map.on("moveend", drawVisibleMarkers);
   renderMarkers(); renderFocusedPoint(); renderAllZoneLayers();
   renderWorkRadius();
-  if (selectedZoneFromProps()) syncSelectionFromProps(true); else fitToPoints();
+  if (selectedZoneFromProps()) syncSelectionFromProps(true);
+  // The outline can arrive before the map exists; the watcher below skips it then.
+  else if (props.cityZone) focusZone(props.cityZone);
+  else fitToPoints();
 });
 
 watch(renderedPoints, () => { renderMarkers(); fitToPoints(); });
@@ -1486,9 +1492,8 @@ watch(extraGeo, () => { renderRegions(); renderQuarters(); renderMetro(); render
 watch(residentialStatsByName, renderAmenities);
 watch(language, () => { void loadExtraGeo(); });
 watch(() => props.cityZone, (zone, previous) => {
-  if (zone && zone.id !== previous?.id && map) focusZone(zone);
-  if (!suppressCityWatch) { cityAutoSet = false; cityAboveThreshold = false; }
-  suppressCityWatch = false;
+  // A saved search or a link may name a place inside the city; show that place.
+  if (zone && zone.id !== previous?.id && map) focusZone(selectedZoneFromProps()?.zone ?? zone);
 });
 watch(() => props.selectedRegion, () => {
   if (!suppressRegionWatch) { regionAutoSet = false; regionAboveThreshold = false; lastAutoRegionName = ""; }
@@ -1496,6 +1501,8 @@ watch(() => props.selectedRegion, () => {
 });
 
 onBeforeUnmount(() => {
+  stopDrawing?.();
+  drawnMarkers.clear();
   workRadiusLayer = null;
   extraGeoSequence += 1;
   expandedSizeTimers.forEach((timer) => clearTimeout(timer));
@@ -1682,7 +1689,7 @@ function preserveUserCamera() {
           <span class="flat-radial__hub-count" :title="`${radial.items.length} apartments`">{{ radialPageLabel }}</span>
           <button type="button" class="flat-radial__hub-arrow" :disabled="radialPageCount <= 1" aria-label="Next apartment page" @click.stop="changeRadialPage(1)">›</button>
         </div>
-        <div v-for="(item, i) in visibleRadialItems" :key="`${radial.page}:${pointKey(item)}`" class="flat-radial__slot" :style="slotStyle(i, visibleRadialItems.length)">
+        <div v-for="(item, i) in visibleRadialItems.map(withCard)" :key="`${radial.page}:${pointKey(item)}`" class="flat-radial__slot" :style="slotStyle(i, visibleRadialItems.length)">
           <button type="button" class="flat-radial__tab" @click="openPoint(item)">
             <span class="flat-radial__thumb"><img v-if="item.photo" :src="item.photo" :alt="item.title" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><img v-else src="/svg/shark.svg" alt="" class="flat-radial__thumb-empty" loading="lazy" /></span>
             <span v-if="item.priceLabel" class="flat-radial__price">{{ item.priceLabel }}</span>

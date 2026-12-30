@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type {editor as E} from "monaco-editor";
 import {loadMonaco} from "~/utils/monaco";
-import {parseTree} from "jsonc-parser";
+import {findNodeAtOffset, getNodePath, parseTree} from "jsonc-parser";
 import {buildJsonIndex} from "~/utils/mergeJson/monacoIndex";
+import {flatLineKey} from "~/utils/mergeJson/flat";
+import {joinPath} from "~/utils/mergeJson/json";
 import type {MergeJsonDecoration, MergeJsonDecorationKind, MergeJsonEditorMode} from "~/types/mergeJson";
 
 type Props = {
@@ -10,7 +12,6 @@ type Props = {
   text?: string;
   mode: MergeJsonEditorMode;
   selectedKey?: string;
-  hiddenKeys?: string[];
   decorations?: MergeJsonDecoration[];
   revealPath?: string | null;
   readonly?: boolean;
@@ -20,12 +21,15 @@ const props = withDefaults(defineProps<Props>(), {
   modelValue: undefined,
   text: "",
   selectedKey: "",
-  hiddenKeys: () => [],
   readonly: true,
   decorations: () => [],
   revealPath: null
 });
-let index = buildJsonIndex(currentText() || "{}");
+let index = buildIndex(currentText());
+
+function buildIndex(text: string) {
+  return buildJsonIndex(props.mode === "json" ? text || "{}" : "{}");
+}
 
 function classFor(k: MergeJsonDecorationKind) {
   if (k === "new") return "jm__hl_new";
@@ -66,13 +70,7 @@ function applyDecorations() {
   decMarks!.set(list);
 }
 
-watch(() => currentText(), (t) => {
-  index = buildJsonIndex(t || "{}");
-  applySelected();
-  applyDecorations();
-});
-
-watch(() => props.decorations, applyDecorations, {deep: true});
+watch(() => props.decorations, applyDecorations);
 
 watch(() => props.revealPath, (p) => {
   if (!p || !editor) return;
@@ -110,87 +108,22 @@ function currentText(): string {
   return props.modelValue ?? props.text ?? "";
 }
 
-function posAt(offset: number) {
-  const m = model();
-  if (!m) return null;
-  return m.getPositionAt(offset);
-}
-
-function rangeFromOffsets(start: number, end: number) {
-  if (!monaco) return null;
-  const a = posAt(start);
-  const b = posAt(end);
-  if (!a || !b) return null;
-  return new monaco.Range(a.lineNumber, 1, b.lineNumber, 1);
-}
-
 function getFlatRangeByPath(path: string) {
-  if (!editor || props.mode !== "flat") return null;
   const m = model();
-  if (!m) return null;
-
-  const text = m.getValue();
-  const needle = `${path} =`;
-  let idx = text.indexOf(needle);
-  if (idx === -1) {
-    idx = text.indexOf(path);
-    if (idx === -1) return null;
-  }
-
-  const start = idx;
-  const end = text.indexOf("\n", idx);
-  return rangeFromOffsets(start, end === -1 ? text.length : end);
+  if (!m || !monaco) return null;
+  // Whole keys only: "title" must not light up "page.title".
+  const line = m.getLinesContent().findIndex((text) => flatLineKey(text) === path) + 1;
+  return line ? new monaco.Range(line, 1, line, 1) : null;
 }
 
 function getJsonPathAtOffset(offset: number): string | null {
   const m = model();
-  if (!m) return null;
-
-  const tree = parseTree(m.getValue());
-  if (!tree) return null;
-
-  const contains = (n: any) => offset >= n.offset && offset <= n.offset + n.length;
-  let hit: any = null;
-
-  const walk = (n: any) => {
-    if (!n || !contains(n)) return;
-    hit = n;
-    const kids = n.children ?? [];
-    for (const k of kids) walk(k);
-  };
-  walk(tree);
-
-  if (!hit) return null;
-
-  const segs: (string | number)[] = [];
-  let cur: any = hit;
-
-  while (cur && cur.parent) {
-    const parent = cur.parent;
-
-    if (parent.type === "property") {
-      const keyNode = parent.children?.[0];
-      const key = keyNode?.value;
-      if (typeof key === "string") segs.push(key);
-      cur = parent.parent;
-      continue;
-    }
-
-    if (parent.type === "array") {
-      const idx = (parent.children ?? []).indexOf(cur);
-      if (idx >= 0) segs.push(idx);
-      cur = parent.parent;
-      continue;
-    }
-
-    cur = parent;
-  }
-
-  if (!segs.length) return null;
-  return segs.reverse().join(".");
+  const tree = m && parseTree(m.getValue());
+  const node = tree && findNodeAtOffset(tree, offset, true);
+  return node ? joinPath(getNodePath(node)) || null : null;
 }
 
-function applySelected() {
+function applySelected(reveal = true) {
   if (!editor || !monaco) return;
   ensureDecs();
 
@@ -213,7 +146,7 @@ function applySelected() {
     },
   ]);
 
-  editor.revealRangeInCenter(rg);
+  if (reveal) editor.revealRangeInCenterIfOutsideViewport(rg);
 }
 
 onMounted(async () => {
@@ -254,7 +187,7 @@ onMounted(async () => {
 
     if (props.mode === "flat") {
       const line = m.getLineContent(pos.lineNumber);
-      const key = line.split("=")[0]?.trim();
+      const key = flatLineKey(line);
       if (key) emit("select", key);
       return;
     }
@@ -268,10 +201,14 @@ onMounted(async () => {
     openFind: () => { void editor?.getAction("actions.find")?.run(); },
     revealKey: (key: string) => emit("select", key),
   });
-  editor.addCommand(monaco.KeyCode.UpArrow, () => emit("nav", -1));
-  editor.addCommand(monaco.KeyCode.DownArrow, () => emit("nav", 1));
-  editor.addCommand(monaco.KeyCode.Enter, () => emit("nav", 1));
-  editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => emit("nav", -1));
+  // Enter walks through the search matches, but only where nothing can be typed:
+  // in the result it has to start a new line.
+  editor.onKeyDown((e) => {
+    if (!props.readonly || e.keyCode !== monaco?.KeyCode.Enter) return;
+    e.preventDefault();
+    e.stopPropagation();
+    emit("nav", e.shiftKey ? -1 : 1);
+  });
   applySelected();
   applyDecorations();
 });
@@ -284,31 +221,32 @@ watch(
 watch(
     () => props.mode,
     (mode) => {
-      editor?.updateOptions({language: mode === "json" ? "json" : "plaintext"} as any);
-    }
+      const m = model();
+      if (m) monaco?.editor.setModelLanguage(m, mode === "json" ? "json" : "plaintext");
+    },
+    {flush: "sync"}
 );
 
 watch(
     () => currentText(),
     (v) => {
+      index = buildIndex(v);
       if (!editor) return;
-      const cur = editor.getValue();
-      if (cur === v) return;
-
-      isProgrammatic = true;
-      editor.setValue(v);
-      isProgrammatic = false;
-
-      index = buildJsonIndex(v || "{}");
+      const typed = editor.getValue() === v;
+      if (!typed) {
+        isProgrammatic = true;
+        editor.setValue(v);
+        isProgrammatic = false;
+      }
       applyDecorations();
-      applySelected();
+      // Scrolling to the selected key would pull the text away while typing.
+      applySelected(!typed);
     }
 );
 
 watch(
-    () => [props.selectedKey, props.hiddenKeys, props.mode],
-    () => applySelected(),
-    {deep: true}
+    () => [props.selectedKey, props.mode],
+    () => applySelected()
 );
 
 onBeforeUnmount(() => {

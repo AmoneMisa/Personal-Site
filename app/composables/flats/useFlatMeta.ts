@@ -54,7 +54,9 @@ export function useFlatMeta(options: FlatMetaOptions) {
   })));
   const cityItems = computed<SelectOption[]>(() => [
     { label: options.t("cityAny"), value: "__any__" },
-    ...cityOptions.value.map((city) => ({ label: labelFor(city, "city"), value: city })),
+    // The chosen city stays readable while the list loads or if it has left it.
+    ...[...new Set([...cityOptions.value, options.city.value])].filter(Boolean)
+      .map((city) => ({ label: labelFor(city, "city"), value: city })),
   ]);
   const districtItems = computed<SelectOption[]>(() => [
     { label: options.t("districtAny"), value: "__any__" },
