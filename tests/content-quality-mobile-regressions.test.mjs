@@ -13,6 +13,7 @@ const [
   flatMap,
   detailsModal,
   translateGet,
+  translationProxy,
   jobsPage,
   ruLocale,
 ] = await Promise.all([
@@ -24,6 +25,7 @@ const [
   read('../app/components/flats/FlatMap.client.vue'),
   read('../app/components/search/SearchDetailsModal.vue'),
   read('../server/routes/flats-translate.get.ts'),
+  read('../server/utils/translationProxy.ts'),
   read('../app/pages/jobs/index.vue'),
   read('../i18n/locales/ru.json'),
 ])
@@ -71,10 +73,11 @@ test('map cluster browser clamps into the viewport and detail modal wins the z-i
 })
 
 test('translation pending jobs have a GET proxy to the AI worker result endpoint', () => {
-  assert.match(translateGet, /translation-\[a-f0-9\]\{32\}/u)
-  assert.match(translateGet, /\/ai\/result\//u)
-  assert.match(translateGet, /isAiWorkerTransientError/u)
-  assert.match(translateGet, /status: 'pending'/u)
+  assert.match(translateGet, /defineEventHandler\(readTranslation\)/u)
+  assert.match(translationProxy, /translation-\[a-f0-9\]\{32\}/u)
+  assert.match(translationProxy, /\/ai\/result\//u)
+  assert.match(translationProxy, /isAiWorkerTransientError/u)
+  assert.match(translationProxy, /status: 'pending'/u)
 })
 
 test('vacancy and candidate dialogs translate through the private AI worker proxy', async () => {
@@ -88,8 +91,9 @@ test('vacancy and candidate dialogs translate through the private AI worker prox
   assert.match(jobs, /useTextTranslation\(activeJob/)
   assert.match(hiring, /useTextTranslation\(active,/)
   assert.match(translation, /safeFetch<TranslationResult>\('\/content-translate'/)
-  assert.match(postRoute, /kind: 'translation'/)
+  assert.match(postRoute, /submitTranslation\(event, limiter/)
+  assert.match(translationProxy, /kind: 'translation'/)
   assert.match(postRoute, /vacancy-description/)
   assert.match(postRoute, /candidate-description/)
-  assert.match(getRoute, /\/ai\/result\//)
+  assert.match(getRoute, /defineEventHandler\(readTranslation\)/)
 })

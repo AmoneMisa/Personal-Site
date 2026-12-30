@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Pool } from 'pg'
 import { FixedWindowRateLimiter } from '../utils/fixedWindowRateLimiter'
+import { readLimitedJson } from '../utils/readLimitedJson'
 import { requestClientIp } from '../utils/requestClientIp'
 
 const SCHEMA_RE = /^[a-z_][a-z0-9_]*$/i
@@ -79,7 +80,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 429, statusMessage: 'Too many subscription requests' })
   }
 
-  const body = await readBody<{ searchUrl?: string }>(event)
+  const body = await readLimitedJson<{ searchUrl?: string }>(event, 16 * 1024)
   const { url, editToken } = sanitizeSearchUrl(String(body?.searchUrl || ''))
   if (editToken) {
     const edit = await db().query(

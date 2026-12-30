@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import os
@@ -83,11 +84,6 @@ def extracted_folder(doc_id: str) -> str:
     return os.path.join(doc_folder(doc_id), "extracted")
 
 
-def safe_filename(name: str, fallback: str) -> str:
-    base = os.path.basename(name or "").strip()
-    return base if base else fallback
-
-
 def safe_remove_result_files(doc_id: str):
     try:
         rp = result_path(doc_id)
@@ -119,11 +115,14 @@ def validate_pdf_mime(path: str):
         raise HTTPException(415, f"Only PDF allowed (detected {mime})")
 
 
-def validate_pages_limit(path: str):
-    reader = PdfReader(path)
-    pages = len(reader.pages)
-    if pages > MAX_PAGES:
-        raise HTTPException(413, f"Max pages is {MAX_PAGES}")
+def validate_upload(path: str) -> int:
+    """Checks one uploaded file and returns its page count."""
+    validate_pdf_signature(path)
+    validate_pdf_mime(path)
+    try:
+        return len(PdfReader(path).pages)
+    except Exception:
+        raise HTTPException(422, "The PDF is damaged or password-protected")
 
 
 async def save_upload_validated(upload: UploadFile, dest_path: str, max_size: int) -> int:
@@ -217,7 +216,7 @@ async def resolve_render_source(r, doc_id: str, page: int, dpi: int) -> tuple[st
     if not os.path.exists(src):
         raise HTTPException(404, "Source PDF not found")
 
-    total = _safe_pdf_num_pages(src)
+    total = await run_in_threadpool(_safe_pdf_num_pages, src)
     if total <= 0:
         raise HTTPException(500, "Unable to read PDF")
 
@@ -332,27 +331,35 @@ async def create(files: List[UploadFile] = File(...)):
     folder = doc_folder(doc_id)
     os.makedirs(folder, exist_ok=True)
 
+    # Names are ours: two uploads called "resume.pdf" must not overwrite each
+    # other, and an upload called "source.pdf" must not collide with the result.
     tmp_paths: List[str] = []
+    total_pages = 0
+    out_src = source_path(doc_id)
     try:
         for i, f in enumerate(files):
-            tmp = os.path.join(folder, safe_filename(f.filename, f"upload_{i}.pdf"))
+            tmp = os.path.join(folder, f"upload_{i}.pdf")
             await save_upload_validated(f, tmp, MAX_FILE_SIZE)
-            validate_pdf_signature(tmp)
-            validate_pdf_mime(tmp)
-            validate_pages_limit(tmp)
+            total_pages += await run_in_threadpool(validate_upload, tmp)
+            if total_pages > MAX_PAGES:
+                raise HTTPException(413, f"Max pages is {MAX_PAGES}")
             tmp_paths.append(tmp)
+
+        if len(tmp_paths) == 1:
+            os.replace(tmp_paths[0], out_src)
+        else:
+            await run_in_threadpool(merge_pdfs, tmp_paths, out_src)
+            for tmp in tmp_paths:
+                os.remove(tmp)
+    except Exception:
+        safe_remove_doc_folder(doc_id)
+        raise
     finally:
         for f in files:
             try:
                 await f.close()
             except Exception:
                 pass
-
-    out_src = source_path(doc_id)
-    if len(tmp_paths) == 1:
-        shutil.copyfile(tmp_paths[0], out_src)
-    else:
-        merge_pdfs(tmp_paths, out_src)
 
     r = get_state_store()
     expires_draft = now_ts() + DRAFT_TTL_SECONDS
@@ -407,6 +414,9 @@ async def add_design_page_route(doc_id: str):
     if not os.path.exists(src):
         raise HTTPException(404, "Source PDF not found")
 
+    if await run_in_threadpool(_safe_pdf_num_pages, src) >= MAX_PAGES:
+        raise HTTPException(413, f"Max pages is {MAX_PAGES}")
+
     tmp = os.path.join(doc_folder(doc_id), "source_withpage.pdf")
     try:
         await run_in_threadpool(add_design_page, src, tmp, 0)
@@ -435,7 +445,9 @@ async def preview(doc_id: str, page: int, dpi: int = 144):
         return FileResponse(out_png, media_type="image/png")
 
     try:
-        render_pdf_page_to_png(src, out_png, page=page, dpi=dpi)
+        # Ghostscript takes seconds on a heavy page: off the event loop, or every
+        # other visitor of the tools waits for it.
+        await run_in_threadpool(render_pdf_page_to_png, src, out_png, page=page, dpi=dpi)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -732,9 +744,6 @@ async def delete_asset(doc_id: str, asset_id: str):
             return JSONResponse({"ok": True})
 
     return JSONResponse({"ok": True})
-
-
-import asyncio
 
 
 async def pdf_storage_cleanup_loop():

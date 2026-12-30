@@ -172,39 +172,39 @@ onBeforeUnmount(() => {
       <div class="markdown-editor__top">
         <div class="markdown-editor__toolbar">
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('**'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.bold')">
+                  :title="t('services.markdownEditor.format.bold')">
             <b>B</b>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('*'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.italic')">
+                  :title="t('services.markdownEditor.format.italic')">
             <i>I</i>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('__'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.underline')">
+                  :title="t('services.markdownEditor.format.underline')">
             <u>U</u>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('~~'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.strike')">
+                  :title="t('services.markdownEditor.format.strike')">
             <s>S</s>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('||'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.spoiler')">
+                  :title="t('services.markdownEditor.format.spoiler')">
             ||
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="wrapSelection('`'); focusEditor()"
-                  :title="t('services.markdownEditor.tools.code')">
+                  :title="t('services.markdownEditor.format.inlineCode')">
             <span class="markdown-editor__mono">`</span>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="toggleCodeBlock(); focusEditor()"
-                  :title="t('services.markdownEditor.tools.codeBlock')">
+                  :title="t('services.markdownEditor.format.codeBlock')">
             <span class="markdown-editor__mono">```</span>
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="toggleQuote(); focusEditor()"
-                  :title="t('services.markdownEditor.tools.quote')">
+                  :title="t('services.markdownEditor.format.quote')">
             “”
           </button>
           <button class="markdown-editor__icon-btn" type="button" @click="openLinkModal"
-                  :title="t('services.markdownEditor.tools.link')">
+                  :title="t('services.markdownEditor.format.link')">
             🔗
           </button>
           <custom-button
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
             rows="10"
         />
         <div v-if="isTooLong" class="markdown-editor__warning">
-          {{ t("services.markdownEditor.errors.tooLong", {max: MAX}) }}
+          {{ t("services.markdownEditor.limit.exceeded", {max: MAX}) }}
         </div>
       </div>
 

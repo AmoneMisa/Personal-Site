@@ -1,6 +1,7 @@
 import {downloadBlob} from "~/utils/files";
 import {useFileCollection} from "~/composables/ui/useFileCollection";
 import {useAnalytics} from "~/composables/useAnalytics";
+import {useToolDraft} from "~/composables/services/useToolDraft";
 
 export type ConverterMode = "media" | "data" | "document";
 
@@ -111,6 +112,18 @@ export function useConverterState() {
   watch(mode, () => {
     target.value = currentMode.value.defaultTarget;
     clearFiles();
+  });
+
+  // Files cannot be stored by the browser, but the chosen conversion can.
+  useToolDraft({
+    storageKey: "services:converter:v1",
+    capture: () => ({mode: mode.value, target: target.value}),
+    restore: async (draft) => {
+      if (!draft.mode || !Object.hasOwn(MODE_CONFIG, draft.mode)) return;
+      mode.value = draft.mode;
+      await nextTick();
+      if (targetItems.value.some((item) => item.value === draft.target)) target.value = String(draft.target);
+    },
   });
 
   function openPicker() {

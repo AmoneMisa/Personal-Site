@@ -14,6 +14,7 @@ const hasUnderwaterLife = computed(() => (
 // The scene is decorative and its sprites are heavy; mount it after the first
 // interaction (or a short idle) so it never competes with the page's own content.
 const lifeReady = useAquariumLife();
+const { resolved: sceneResolved, enabled: sceneEnabled } = useSceneMotion();
 </script>
 
 <template>
@@ -21,14 +22,17 @@ const lifeReady = useAquariumLife();
     class="ocean-page-backdrop"
     :class="[
       `ocean-page-backdrop_${variant}`,
-      { 'ocean-page-backdrop_has-life': hasUnderwaterLife },
+      {
+        'ocean-page-backdrop_has-life': hasUnderwaterLife,
+        'ocean-page-backdrop_still': sceneResolved && !sceneEnabled,
+      },
     ]"
     aria-hidden="true"
   >
     <div class="ocean-page-backdrop__image" />
-    <ocean-bubbles v-if="hasUnderwaterLife" />
-    <underwater-ambient2d v-if="hasUnderwaterLife && lifeReady" />
-    <header-crab v-if="hasUnderwaterLife && lifeReady" />
+    <ocean-bubbles v-if="hasUnderwaterLife && sceneEnabled" />
+    <underwater-ambient2d v-if="hasUnderwaterLife && sceneEnabled && lifeReady" />
+    <header-crab v-if="hasUnderwaterLife && sceneEnabled && lifeReady" />
     <div v-if="hasUnderwaterLife" class="ocean-page-backdrop__vignette" />
   </div>
 </template>
@@ -111,6 +115,12 @@ const lifeReady = useAquariumLife();
 
 .ocean-page-backdrop_has-life :deep(.underwater-2d) {
   z-index: 1;
+}
+
+.ocean-page-backdrop_still .ocean-page-backdrop__image,
+.ocean-page-backdrop_still .ocean-page-backdrop__vignette {
+  animation: none;
+  will-change: auto;
 }
 
 @keyframes ocean-water-breathe {

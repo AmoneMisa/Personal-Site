@@ -15,7 +15,7 @@ const is404 = computed(() => code.value === 404);
 const errorCopyKey = computed(() => `errorPage.${is404.value ? "404" : "500"}`);
 
 const artworkSrc = computed(() =>
-  is404.value ? "/images/errors/error-404.png" : "/images/errors/error-500.png",
+  is404.value ? "/images/errors/error-404.webp" : "/images/errors/error-500.webp",
 );
 
 const artStyle = computed(() => ({

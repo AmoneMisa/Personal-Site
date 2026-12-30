@@ -6,6 +6,7 @@ import ColorsReplaceModal from "~/components/svgEditor/ColorsReplaceModal.vue";
 import StrokeEditorModal from "~/components/svgEditor/StrokeEditorModal.vue";
 import TransformEditorModal from "~/components/svgEditor/TransformEditorModal.vue";
 import CustomButton from "~/components/common/CustomButton.vue";
+import { useToolDraft } from "~/composables/services/useToolDraft";
 import { parseAndSanitizeSvg } from "~/utils/svgEditor/sanitizeSvg";
 
 const { t } = useI18n();
@@ -91,6 +92,17 @@ function onFiles(files: File[]) {
 function applyText() {
   setPreviewFromCode(inputCode.value);
 }
+
+useToolDraft({
+  storageKey: "services:svg-editor:v1",
+  capture: () => ({ code: inputCode.value, previewed: isReady.value }),
+  restore: (draft) => {
+    if (!draft.code) return;
+    inputCode.value = draft.code;
+    // Goes through the sanitizer again: stored markup is input like any other.
+    if (draft.previewed) commitSanitizedSvg(draft.code);
+  },
+});
 
 function removeNodesByTag(svg: SVGElement, tag: string) {
   const list = Array.from(svg.getElementsByTagName(tag));

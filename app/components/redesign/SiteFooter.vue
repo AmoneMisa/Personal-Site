@@ -7,7 +7,8 @@ const content = useHomeContent();
 const f = computed(() => content.value.footer);
 
 const localePath = useLocalePath();
-const { locale } = useI18n();
+const { locale, t } = useI18n();
+const { resolved: sceneResolved, enabled: sceneEnabled, setEnabled: setSceneEnabled } = useSceneMotion();
 // Legal links on every page: the privacy notice is how people whose data comes
 // from public sources are informed (GDPR Art 14(5)(b)), so it must be reachable
 // from anywhere on the site.
@@ -117,6 +118,9 @@ function isDownload(href: string) {
         <nav class="site-footer__legal" :aria-label="legalChrome.navTitle">
           <a v-for="l in legalLinks" :key="l.key" class="site-footer__link" :href="l.href">{{ l.label }}</a>
         </nav>
+        <button v-if="sceneResolved" type="button" class="site-footer__scene" @click="setSceneEnabled(!sceneEnabled)">
+          {{ t(sceneEnabled ? "common.sceneOff" : "common.sceneOn") }}
+        </button>
         <span class="site-footer__motto">
           <redesign-emoji cp="1f988" :size="15" alt="акула" />
           {{ f.motto }}
@@ -152,6 +156,21 @@ function isDownload(href: string) {
   font-family: "Golos Text", sans-serif;
   font-size: 17px;
   color: var(--text-primary);
+}
+
+.site-footer__scene {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover { color: var(--text-primary); }
+  &:focus-visible { outline: 2px solid var(--accent-pink, #e0679a); outline-offset: 3px; }
 }
 
 .site-footer__tagline {

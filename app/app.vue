@@ -6,12 +6,13 @@
     </u-main>
     <telegram-subscription-button />
     <site-footer class="site-app__footer" />
+    <connection-notice />
   </u-app>
 </template>
 <script setup lang="ts">
 import HeaderNav from "~/components/redesign/HeaderNav.vue";
+import ConnectionNotice from "~/components/common/ConnectionNotice.vue";
 import SiteFooter from "~/components/redesign/SiteFooter.vue";
-import TelegramSubscriptionButton from "~/components/TelegramSubscriptionButton.client.vue";
 
 const SITE_URL = "https://whiteslove.me";
 const DEFAULT_OG_IMAGE = `${SITE_URL}/share-og.png?kind=site`;
@@ -99,7 +100,7 @@ useHead({
         name: "Marharyta Kubai",
         alternateName: "Маргарита Кубай",
         url: SITE_URL,
-        image: `${SITE_URL}/images/photo.png`,
+        image: `${SITE_URL}/images/photo.webp`,
         jobTitle: "Frontend Developer",
         knowsAbout: [
           "Vue.js", "Nuxt.js", "TypeScript", "JavaScript", "SCSS",

@@ -50,7 +50,7 @@ test('flats-feed delegates bounded query caching, normalized keys, and refresh f
   assert.match(route, /const cached = getCachedFeed\(key\)/)
   assert.match(route, /refreshFeed\(key, url\)/)
 
-  assert.match(feedCache, /const FEED_CACHE_MAX_ENTRIES = 750/)
+  assert.match(feedCache, /const FEED_CACHE_MAX_ENTRIES = 300/)
   assert.match(feedCache, /const MAX_INFLIGHT_REFRESHES = 64/)
   assert.match(feedCache, /const feedCache = new BoundedTtlCache<string, FeedCacheEntry>/)
   assert.match(feedCache, /export function normalizedSearchKey\(params: URLSearchParams\): string/)

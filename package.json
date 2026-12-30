@@ -32,9 +32,9 @@
     "prom-client": "^15.1.3",
     "sharp": "^0.35.5",
     "vite-svg-loader": "^5.1.3",
-    "vue": "^3.5.44",
+    "vue": "^3.5.48",
     "vue-chartjs": "^5.3.4",
-    "vue-router": "^5.4.0",
+    "vue-router": "^5.7.7",
     "vue-tsc": "^3.3.13",
     "web-vitals": "^6.2.3",
     "yaml": "^2.9.1"

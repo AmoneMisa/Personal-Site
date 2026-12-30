@@ -36,7 +36,7 @@ export type LegalDocument = {
   sections: LegalSection[]
 }
 
-export const LEGAL_UPDATED_AT = '2026-09-17'
+export const LEGAL_UPDATED_AT = '2026-12-30'
 
 export const LEGAL_ROUTES: Record<LegalDocumentKey, string> = {
   privacy: '/privacy',
@@ -341,13 +341,15 @@ const ru: Record<LegalDocumentKey, LegalDocument> = {
           head: ['Название', 'Тип', 'Зачем', 'Срок'],
           rows: [
             ['i18n_lang', 'Cookie', 'Запоминает выбранный язык', 'До очистки или истечения срока cookie'],
-            ['nuxt-color-mode', 'Cookie и localStorage', 'Тема оформления', '1 год'],
-            ['flats:*, настройки поиска вакансий и резюме', 'localStorage', 'Фильтры, пресеты, недавно просмотренное', 'До очистки браузера'],
-            ['Ответы в квизах, черновики редакторов', 'localStorage', 'Сохраняет вашу работу в браузере', 'До очистки браузера'],
+            ['ff_device, ff_secret', 'Cookie', 'Хранят на сервере ваше избранное и скрытые объявления. Появляются, только когда вы что-то сохраняете', '2 года'],
+            ['ff_oauth', 'Cookie', 'Нужен, чтобы безопасно завершить вход через Google', '10 минут'],
+            ['Настройки поиска жилья, вакансий и резюме', 'localStorage', 'Фильтры, пресеты, избранное, недавно просмотренное', 'До очистки браузера'],
+            ['Ответы в квизах, черновики редакторов, анимация фона', 'localStorage', 'Сохраняет вашу работу и настройки в браузере', 'До очистки браузера'],
+            ['Последние результаты поиска, черновики проверки workflow и сравнения JSON', 'sessionStorage', 'Показывает их сразу после перезагрузки страницы', 'До закрытия вкладки'],
           ],
         },
         paragraphs: [
-          'Данные localStorage остаются в вашем браузере и не отправляются на сервер.',
+          'Черновики и ответы остаются в вашем браузере и не отправляются на сервер. Исключение — списки избранного, скрытого и просмотренного: если вы вошли в аккаунт или сохраняете объявления о жилье, они хранятся и на нашем сервере, чтобы не потеряться.',
         ],
       },
       {
@@ -704,12 +706,14 @@ const en: Record<LegalDocumentKey, LegalDocument> = {
           head: ['Name', 'Type', 'Purpose', 'Lifetime'],
           rows: [
             ['i18n_lang', 'Cookie', 'Remembers your language', 'Until cleared or the cookie expires'],
-            ['nuxt-color-mode', 'Cookie and localStorage', 'Colour theme', '1 year'],
-            ['flats:*, job and CV search settings', 'localStorage', 'Filters, presets, recently viewed', 'Until you clear your browser'],
-            ['Quiz answers, editor drafts', 'localStorage', 'Keeps your work in your browser', 'Until you clear your browser'],
+            ['ff_device, ff_secret', 'Cookie', 'Keep your favourites and hidden listings on the server. Set only once you save something', '2 years'],
+            ['ff_oauth', 'Cookie', 'Completes Google sign-in securely', '10 minutes'],
+            ['Housing, job and CV search settings', 'localStorage', 'Filters, presets, favourites, recently viewed', 'Until you clear your browser'],
+            ['Quiz answers, editor drafts, background animation', 'localStorage', 'Keeps your work and settings in your browser', 'Until you clear your browser'],
+            ['Latest search results, workflow and JSON merge drafts', 'sessionStorage', 'Shows them straight after a page reload', 'Until you close the tab'],
           ],
         },
-        paragraphs: ['localStorage data stays in your browser and is never sent to our server.'],
+        paragraphs: ['Drafts and answers stay in your browser and are never sent to our server. The exception is your favourite, hidden and viewed lists: if you sign in or save housing listings, they are also kept on our server so they are not lost.'],
       },
       {
         id: 'third-party',

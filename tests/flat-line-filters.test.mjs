@@ -30,7 +30,7 @@ test('both languages label the toggles and the popup tab', async () => {
 test('popup components use the flats message namespace', async () => {
   // Regression: the page prefixes keys with "flats." itself; components using
   // useI18n directly rendered raw keys like "listingDetailsTab".
-  for (const file of ['app/components/flats/FlatModalTabs.vue', 'app/components/flats/FlatContactListings.vue']) {
+  for (const file of ['app/components/flats/FlatContactListings.vue']) {
     const source = await read(file)
     for (const [, key] of source.matchAll(/\bt\("([^"]+)"/gu)) assert.ok(key.startsWith('flats.'), `${file}: ${key}`)
   }

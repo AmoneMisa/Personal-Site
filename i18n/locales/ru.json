@@ -23,7 +23,16 @@
     },
     "jobDuplicates": "Дубликаты и похожие",
     "salaryUnknown": "Зарплата не указана",
-    "salaryPeriods": { "hour": "час", "day": "день", "shift": "смена", "week": "неделя", "month": "месяц", "year": "год", "project": "проект", "piece": "единица работы" },
+    "salaryPeriods": {
+      "hour": "час",
+      "day": "день",
+      "shift": "смена",
+      "week": "неделя",
+      "month": "месяц",
+      "year": "год",
+      "project": "проект",
+      "piece": "единица работы"
+    },
     "dateUpdated": "Дата обновлена {date}",
     "reposts": "Перевыставлений: {n}",
     "details": "Подробности",
@@ -534,7 +543,14 @@
     "remove": "Убрать",
     "reset": "Сбросить",
     "menu": "Меню",
-    "fastNav": "Быстрая навигация по странице"
+    "fastNav": "Быстрая навигация по странице",
+    "retry": "Повторить",
+    "offline": "Нет подключения к интернету.",
+    "staleResults": "На экране — предыдущие результаты.",
+    "offlineNotice": "Нет интернета. То, что уже загружено, остаётся доступным.",
+    "slowLoading": "Загрузка идёт дольше обычного. Можно подождать или изменить фильтры.",
+    "sceneOn": "Включить анимацию фона",
+    "sceneOff": "Выключить анимацию фона"
   },
   "errors": {
     "404": {
@@ -650,7 +666,7 @@
     "webUnavailable": "Некоторые Web-источники резюме временно недоступны (не ответили источников: {n}). Доступные источники продолжают работать.",
     "sourceUnavailable": "Выбранный источник резюме временно недоступен. Попробуйте позже.",
     "sourcesUnavailable": "Некоторые источники резюме временно недоступны (не ответили источников: {n}).",
-    "warming": "Загружаем резюме из каналов с CV…",
+    "warming": "Показываем резюме, досчитываем статистику…",
     "reset": "Сбросить фильтры",
     "country": "Страны",
     "countryAny": "Любая страна",
@@ -944,7 +960,75 @@
     "workMode": "Формат работы",
     "yesterday": "вчера",
     "hideEmpty": "Скрыть пустые поля",
-    "sourceFilter": "Источник"
+    "sourceFilter": "Источник",
+    "seniorityIntern": "Стажёр",
+    "seniorityStaff": "Staff-инженер",
+    "seniorityPrincipal": "Principal-инженер",
+    "seniorityHead": "Руководитель направления",
+    "seniorityDirector": "Директор",
+    "seniorityVp": "Вице-президент",
+    "seniorityChief": "Руководитель высшего уровня",
+    "empProject": "Проектная работа",
+    "empFreelance": "Фриланс",
+    "empVolunteer": "Волонтёрство",
+    "empSeasonal": "Сезонная работа",
+    "scheduleShift": "Сменный график",
+    "scheduleFlexible": "Гибкий график",
+    "scheduleDay": "Дневная смена",
+    "scheduleNight": "Ночная смена",
+    "scheduleRotational": "Вахтовый график",
+    "contractEmployment": "Трудовой договор",
+    "contractCivil": "Гражданско-правовой договор",
+    "contractFreelance": "Фриланс",
+    "contractContractor": "Подрядчик",
+    "contractB2b": "B2B",
+    "requirementRequired": "Обязательно",
+    "requirementPreferred": "Желательно",
+    "requirementNotRequired": "Не обязательно",
+    "skillPrototyping": "Прототипирование",
+    "languageEnglish": "Английский",
+    "languageRussian": "Русский",
+    "languageUkrainian": "Украинский",
+    "languageRomanian": "Румынский",
+    "languageUzbek": "Узбекский",
+    "languageKazakh": "Казахский",
+    "languagePolish": "Польский",
+    "languageGeorgian": "Грузинский",
+    "languageGerman": "Немецкий",
+    "languageFrench": "Французский",
+    "languageSpanish": "Испанский",
+    "languageChinese": "Китайский",
+    "languageJapanese": "Японский",
+    "languageBelarusian": "Белорусский",
+    "languagePortuguese": "Португальский",
+    "languageItalian": "Итальянский",
+    "languageKorean": "Корейский",
+    "languageTurkish": "Турецкий",
+    "languageArabic": "Арабский",
+    "languageDutch": "Нидерландский",
+    "languageCzech": "Чешский",
+    "languageSlovak": "Словацкий",
+    "languageHungarian": "Венгерский",
+    "languageBulgarian": "Болгарский",
+    "languageSerbian": "Сербский",
+    "languageCroatian": "Хорватский",
+    "languageGreek": "Греческий",
+    "languageSwedish": "Шведский",
+    "languageNorwegian": "Норвежский",
+    "languageDanish": "Датский",
+    "languageFinnish": "Финский",
+    "languageEstonian": "Эстонский",
+    "languageLatvian": "Латышский",
+    "languageLithuanian": "Литовский",
+    "languageArmenian": "Армянский",
+    "languageAzerbaijani": "Азербайджанский",
+    "languageKyrgyz": "Кыргызский",
+    "languageTajik": "Таджикский",
+    "languageHindi": "Хинди",
+    "languageHebrew": "Иврит",
+    "salaryFrom": "от",
+    "salaryTo": "до",
+    "counting": "Показываем вакансии, считаем точное количество и статистику…"
   },
   "quizzes": {
     "countryFit": {
@@ -1014,7 +1098,13 @@
         "safety": "Безопасность",
         "title": "Индексы страны",
         "unemployment": "Занятость",
-        "updated": "Обновлено"
+        "updated": "Обновлено",
+        "transportPublic": "Общественный транспорт",
+        "transportCar": "Удобство для автомобиля",
+        "remoteWork": "Удалённая работа",
+        "commuteTime": "Время в дороге",
+        "societyInternational": "Международная среда",
+        "langBarrier": "Языковой барьер"
       },
       "langLevels": {
         "basic": "Базовый",
@@ -2386,10 +2476,17 @@
           "valueLabel": "Значение"
         },
         "delete": {
-          "cancel": "Отмена"
+          "cancel": "Отмена",
+          "title": "Удалить ключ или блок?",
+          "subtitle": "Из результата будет удалено: {path}",
+          "confirm": "Удалить"
         },
         "rename": {
-          "cancel": "Отмена"
+          "cancel": "Отмена",
+          "title": "Переименовать ключ",
+          "confirm": "Переименовать",
+          "from": "Текущий ключ",
+          "to": "Новый ключ"
         }
       },
       "row": {
@@ -2425,11 +2522,15 @@
         "useA": "Подставить значение из A в результат для выбранного ключа.",
         "useB": "Подставить значение из B в результат для выбранного ключа.",
         "validate": "Проверить, что результат является валидным JSON.",
-        "viewMode": "Выберите формат отображения: JSON или плоские ключи."
+        "viewMode": "Выберите формат отображения: JSON или плоские ключи.",
+        "search": "Найти ключ или значение."
       },
       "viewModes": {
         "flat": "Плоские ключи",
         "json": "JSON"
+      },
+      "download": {
+        "filename": "merged.json"
       }
     },
     "open": "Открыть",
@@ -2586,7 +2687,8 @@
         "style": "Стиль и выравнивание",
         "textContent": "Текст",
         "title": "Полный редактор",
-        "width": "Ширина"
+        "width": "Ширина",
+        "preparing": "Готовим страницу…"
       },
       "headline": "Редактируйте PDF-файлы онлайн",
       "page": "Страница",
@@ -2652,7 +2754,8 @@
         "replace": "Заменить файл",
         "singleHelp": "Можно загрузить только один PDF.",
         "start": "Начать редактирование",
-        "title": "Загрузить PDF"
+        "title": "Загрузить PDF",
+        "onlyPdf": "Можно загрузить только PDF-файл."
       },
       "version": "Версия"
     },

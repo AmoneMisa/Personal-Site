@@ -1,4 +1,5 @@
-import {ref, shallowRef, reactive, computed, watch, type Component, type ShallowUnwrapRef} from "vue";
+import {ref, shallowRef, reactive, computed, nextTick, watch, type Component, type ShallowUnwrapRef} from "vue";
+import {useToolDraft} from "~/composables/services/useToolDraft";
 import type {Truth} from "~/utils/mergeJson/pick";
 import {
     safeParseJson,
@@ -565,6 +566,44 @@ export function useMergeJsonState() {
     }
 
     watch([jsonA, jsonB, truth], () => setResultFromAuto(), {deep: true, immediate: true});
+
+    useToolDraft({
+        storageKey: "services:merge-json:v1",
+        scope: "session",
+        maxChars: 2_000_000,
+        capture: () => ({
+            jsonA: jsonA.value,
+            jsonB: jsonB.value,
+            truth: truth.value,
+            viewMode: viewMode.value,
+            sortMode: sortMode.value,
+            minify: minify.value,
+            onlyDiff: onlyDiff.value,
+            // Only a hand-edited result is worth keeping: the rest is recomputed.
+            editedResult: isDirty.value ? resultTextJson.value : null,
+            picks: {...pickByKey},
+            added: [...addedKeys],
+        }),
+        restore: async (draft) => {
+            jsonA.value = draft.jsonA ?? {};
+            jsonB.value = draft.jsonB ?? {};
+            if (draft.truth) truth.value = draft.truth;
+            if (draft.viewMode) viewMode.value = draft.viewMode;
+            if (draft.sortMode) sortMode.value = draft.sortMode;
+            minify.value = Boolean(draft.minify);
+            onlyDiff.value = Boolean(draft.onlyDiff);
+            // The watcher above rebuilds the result from both inputs; the edited
+            // text has to land after it.
+            await nextTick();
+            if (typeof draft.editedResult === "string") {
+                resultTextJson.value = draft.editedResult;
+                isDirty.value = true;
+                validateResult();
+            }
+            Object.assign(pickByKey, draft.picks);
+            for (const key of draft.added ?? []) addedKeys.add(key);
+        },
+    });
 
     return {
         viewMode,

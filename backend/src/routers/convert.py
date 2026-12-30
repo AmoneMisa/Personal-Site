@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 import openpyxl
 import pillow_avif  # noqa: F401 - side-effect import, registers the AVIF codec with Pillow
@@ -34,6 +35,8 @@ DOC_MAX_FILE_SIZE = int(os.getenv("CONVERT_DOC_MAX_FILE_SIZE", str(50 * 1024 * 1
 DOC_MAX_OUTPUT_SIZE = int(os.getenv("CONVERT_DOC_MAX_OUTPUT_SIZE", str(100 * 1024 * 1024)))
 CONVERSION_MAX_CONCURRENCY = max(1, int(os.getenv("CONVERT_MAX_CONCURRENCY", "2")))
 LIBREOFFICE_TIMEOUT_SECONDS = max(1, int(os.getenv("CONVERT_LIBREOFFICE_TIMEOUT_SECONDS", "120")))
+DATA_MAX_NODES = max(1, int(os.getenv("CONVERT_DATA_MAX_NODES", "3000000")))
+DOCX_MAX_UNPACKED_SIZE = max(1, int(os.getenv("CONVERT_DOCX_MAX_UNPACKED_SIZE", str(300 * 1024 * 1024))))
 IMAGE_MAX_PIXELS = max(1, int(os.getenv("CONVERT_IMAGE_MAX_PIXELS", "40000000")))
 
 Image.MAX_IMAGE_PIXELS = IMAGE_MAX_PIXELS
@@ -142,11 +145,22 @@ def zip_bytes(outputs: list[tuple[str, bytes]]) -> bytes:
     return buf.read()
 
 
+def content_disposition(filename: str) -> str:
+    """
+    Headers are latin-1, so a Cyrillic name used to fail the whole download.
+    The original name goes into RFC 5987 `filename*`; `filename` is an ASCII
+    fallback without characters that could break out of the quotes.
+    """
+    clean = "".join(ch for ch in filename if ch.isprintable()) or "file"
+    fallback = "".join(ch if ch.isascii() and ch not in '"\\;' else "_" for ch in clean)
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(clean, safe='')}"
+
+
 def streaming_download(data: bytes, filename: str, mime: str):
     return StreamingResponse(
         io.BytesIO(data),
         media_type=mime,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition(filename)},
     )
 
 
@@ -158,6 +172,15 @@ def convert_image_bytes(input_bytes: bytes, src_ext: str, target_ext: str) -> by
     target_ext = target_ext.lower()
 
     with Image.open(io.BytesIO(input_bytes)) as img:
+        # Pillow itself only refuses twice this size, and only while decoding.
+        if img.width * img.height > IMAGE_MAX_PIXELS:
+            api_error(
+                "IMAGE_TOO_LARGE",
+                f"Изображение больше {IMAGE_MAX_PIXELS // 1_000_000} мегапикселей.",
+                field="files",
+                status=413,
+            )
+
         # Normalize mode for formats
         if target_ext in {"jpg", "jpeg"}:
             # JPEG doesn't support alpha; flatten if needed
@@ -354,15 +377,83 @@ DATA_SERIALIZERS = {
 }
 
 
+def expanded_node_count(obj, limit: int) -> int:
+    """
+    How many values `obj` has once written out in full. YAML aliases make a tiny
+    file whose parsed form shares nodes but expands exponentially on export
+    ("billion laughs"), so shared nodes are counted at every use. Stops being
+    exact above `limit`; raises ValueError for a structure that contains itself.
+    """
+    sizes: dict[int, int] = {}
+    in_progress: set[int] = set()
+
+    def size(node) -> int:
+        if not isinstance(node, (dict, list)):
+            return 1
+        node_id = id(node)
+        if node_id in sizes:
+            return sizes[node_id]
+        if node_id in in_progress:
+            raise ValueError("self-referencing data")
+        in_progress.add(node_id)
+        total = 1
+        for child in (node.values() if isinstance(node, dict) else node):
+            total = min(total + size(child), limit + 1)
+        in_progress.discard(node_id)
+        sizes[node_id] = total
+        return total
+
+    return size(obj)
+
+
 def convert_data_bytes(raw: bytes, src_ext: str, target: str) -> bytes:
-    obj = DATA_PARSERS[src_ext](raw)
-    return DATA_SERIALIZERS[target](obj)
+    try:
+        obj = DATA_PARSERS[src_ext](raw)
+        too_large = expanded_node_count(obj, DATA_MAX_NODES) > DATA_MAX_NODES
+    except (RecursionError, ValueError):
+        api_error("INVALID_DATA", "Данные ссылаются сами на себя или вложены слишком глубоко.", status=422)
+    if too_large:
+        api_error("DATA_TOO_LARGE", f"В файле больше {DATA_MAX_NODES} значений.", status=413)
+
+    try:
+        return DATA_SERIALIZERS[target](obj)
+    except (RecursionError, TypeError, ValueError) as e:
+        api_error("DATA_EXPORT_FAILED", f"Эти данные нельзя сохранить в {target.upper()}: {str(e)[:200]}", status=422)
 
 
 # ---------------------------------------------------------
 # Document conversions
 # ---------------------------------------------------------
+# Linked images and templates inside an uploaded document are not fetched:
+# otherwise a DOCX could make this server request any address it can reach.
+LIBREOFFICE_PROFILE = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>
+"""
+
+
+def require_docx(raw: bytes):
+    """
+    LibreOffice opens anything: a damaged or renamed file is imported as plain
+    text and comes back as a "successful" PDF full of garbage.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            parts = archive.infolist()
+            is_document = any(part.filename == "word/document.xml" for part in parts)
+            unpacked = sum(part.file_size for part in parts)
+    except (zipfile.BadZipFile, ValueError, NotImplementedError):
+        is_document, unpacked = False, 0
+    if not is_document:
+        api_error("INVALID_DOCX", "Файл повреждён или это не документ DOCX.", field="file", status=422)
+    if unpacked > DOCX_MAX_UNPACKED_SIZE:
+        api_error("FILE_TOO_LARGE", "Документ слишком большой после распаковки.", field="file", status=413)
+
+
 def docx_to_pdf_via_libreoffice(docx_bytes: bytes) -> bytes:
+    require_docx(docx_bytes)
     # Requires `soffice` available in PATH (installed by backend/Dockerfile).
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -372,8 +463,15 @@ def docx_to_pdf_via_libreoffice(docx_bytes: bytes) -> bytes:
 
         in_path.write_bytes(docx_bytes)
 
+        # Two conversions sharing one profile hand work to each other and the
+        # second one ends without a file, so every run gets its own.
+        profile = tmp_path / "profile"
+        (profile / "user").mkdir(parents=True)
+        (profile / "user" / "registrymodifications.xcu").write_text(LIBREOFFICE_PROFILE, encoding="utf-8")
+
         cmd = [
             "soffice",
+            f"-env:UserInstallation={profile.as_uri()}",
             "--headless",
             "--nologo",
             "--nodefault",
@@ -421,7 +519,18 @@ def docx_to_pdf_via_libreoffice(docx_bytes: bytes) -> bytes:
 
 def pdf_to_docx_via_pdf2docx(pdf_bytes: bytes) -> bytes:
     # Best effort conversion
+    import pymupdf
     from pdf2docx import Converter
+
+    try:
+        with pymupdf.open(stream=pdf_bytes, filetype="pdf") as document:
+            locked, pages = document.needs_pass, document.page_count
+    except Exception:
+        locked, pages = False, 0
+    if locked:
+        api_error("PDF_PASSWORD_PROTECTED", "PDF защищён паролем. Снимите пароль и попробуйте ещё раз.", field="file", status=422)
+    if not pages:
+        api_error("INVALID_PDF", "Файл повреждён или это не PDF.", field="file", status=422)
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)

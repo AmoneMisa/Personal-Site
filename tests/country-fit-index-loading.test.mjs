@@ -20,3 +20,11 @@ test('country-fit avoids deprecated escape and unescape APIs', () => {
   assert.match(source, /new TextEncoder\(\)/);
   assert.match(source, /new TextDecoder\(\)/);
 });
+
+test('index requests stay within the batch limit the backend enforces', async () => {
+  const limits = await readFile(new URL('../backend/src/utils/public_tool_limits.py', import.meta.url), 'utf8');
+  const serverLimit = Number(limits.match(/^MAX_INDEX_BATCH_KEYS = (\d+)$/m)[1]);
+  const batch = Number(source.match(/const INDEX_BATCH_SIZE = (\d+);/)[1]);
+  assert.ok(batch <= serverLimit, `${batch} keys per request, the backend accepts ${serverLimit}`);
+  assert.match(source, /toLoad\.slice\(start, start \+ INDEX_BATCH_SIZE\)/);
+});

@@ -13,6 +13,11 @@ DOCKERHUB_BASE = "https://hub.docker.com"
 REGISTRY_BASE = "https://registry-1.docker.io"
 AUTH_BASE = "https://auth.docker.io"
 
+# Popular images have tens of thousands of tags. The first pages are the most
+# recent ones, which is what the tag finder is for.
+MAX_TAG_PAGES = 10
+MAX_DIGEST_LOOKUPS = 300
+
 SIMPLE_RE = re.compile(
     r"^(?:(?P<major>\d+)(?:\.\d+\.\d+)?)?-?(?P<q>[a-z0-9]+)(?P<tail>.*)?$",
     re.IGNORECASE
@@ -118,13 +123,15 @@ async def dockerhub_list_tags(repo: str, name_filter: Optional[str], page_size: 
     async with httpx.AsyncClient(timeout=20) as client:
         next_url = url
         next_params = params
-        while next_url:
+        for _ in range(MAX_TAG_PAGES):
             r = await client.get(next_url, params=next_params)
             r.raise_for_status()
             data = r.json()
             out.extend(data.get("results", []))
             next_url = data.get("next")
             next_params = None
+            if not next_url or not str(next_url).startswith(f"{DOCKERHUB_BASE}/"):
+                break
     return out
 
 
@@ -351,7 +358,9 @@ async def tag_aliases(
         digest_to_tags = await get_json(store, digest_map_key)
 
         if digest_to_tags is None:
-            digest_to_tags = await registry_digest_map_for_tags(repo, tag_names, token, concurrency=10)
+            digest_to_tags = await registry_digest_map_for_tags(
+                repo, tag_names[:MAX_DIGEST_LOOKUPS], token, concurrency=10
+            )
             await set_json(store, digest_map_key, digest_to_tags, ttl=1800)  # 30 мин
 
         aliases = sorted(set(digest_to_tags.get(digest, [])))

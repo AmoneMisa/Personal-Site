@@ -1,4 +1,4 @@
-import type {Ref} from "vue";
+import {onBeforeUnmount, onMounted, type Ref} from "vue";
 import type {PdfDeletedImage, PdfDraft} from "~/types/pdfEditor";
 import {clampInt} from "~/utils/pdfEditor/core";
 
@@ -15,6 +15,8 @@ export function usePdfDraft(options: PdfDraftOptions) {
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function saveNow() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
     if (!options.docId.value) return;
     try {
       const currentPageJson = options.getCurrentPageJson();
@@ -50,9 +52,19 @@ export function usePdfDraft(options: PdfDraftOptions) {
     }
   }
 
+  // The last edit used to be lost when the page closed inside the save delay.
+  function flush() {
+    if (saveTimer) void saveNow();
+  }
+  function flushWhenHidden() {
+    if (document.visibilityState === "hidden") flush();
+  }
+
+  onMounted(() => document.addEventListener("visibilitychange", flushWhenHidden));
+  onBeforeUnmount(() => document.removeEventListener("visibilitychange", flushWhenHidden));
+
   function dispose() {
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = null;
+    flush();
   }
 
   return {scheduleSave, saveNow, load, dispose};

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { editor as E } from "monaco-editor";
+import { loadMonaco } from "~/utils/monaco";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DiagnosticItem } from "~/utils/emailEditor/diagnostics/types";
 import type { TemplateEngine } from "~/utils/emailEditor/preview/clientProfiles";
@@ -103,7 +104,9 @@ function insertSnippet(snippet: string) {
 
 onMounted(async () => {
   if (!rootElement.value) return;
-  monaco = await import("monaco-editor");
+  monaco = await loadMonaco();
+  // The page may have been left while the editor was downloading.
+  if (!rootElement.value) return;
 
   editor = monaco.editor.create(rootElement.value, {
     value: props.modelValue,

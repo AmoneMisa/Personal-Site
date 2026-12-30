@@ -38,7 +38,7 @@ const heroStats = computed(() =>
           <div class="hero__portrait-frame">
             <nuxt-img
                 class="hero__portrait-image"
-                src="/images/photo.png"
+                src="/images/photo.webp"
                 alt="Marharyta Kubai"
                 width="896"
                 height="1195"

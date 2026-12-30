@@ -23,7 +23,16 @@
     },
     "jobDuplicates": "Duplicates and similar",
     "salaryUnknown": "Salary not specified",
-    "salaryPeriods": { "hour": "hour", "day": "day", "shift": "shift", "week": "week", "month": "month", "year": "year", "project": "project", "piece": "piece" },
+    "salaryPeriods": {
+      "hour": "hour",
+      "day": "day",
+      "shift": "shift",
+      "week": "week",
+      "month": "month",
+      "year": "year",
+      "project": "project",
+      "piece": "piece"
+    },
     "dateUpdated": "Date updated {date}",
     "reposts": "Reposts: {n}",
     "details": "Details",
@@ -534,7 +543,14 @@
     "remove": "Remove",
     "reset": "Reset",
     "menu": "Menu",
-    "fastNav": "Quick page navigation"
+    "fastNav": "Quick page navigation",
+    "retry": "Try again",
+    "offline": "No internet connection.",
+    "staleResults": "Previous results are still shown.",
+    "offlineNotice": "You are offline. Anything already loaded stays available.",
+    "slowLoading": "This is taking longer than usual. You can wait or change the filters.",
+    "sceneOn": "Turn background animation on",
+    "sceneOff": "Turn background animation off"
   },
   "errors": {
     "404": {
@@ -650,7 +666,7 @@
     "webUnavailable": "Some Web CV sources are temporarily unavailable ({n} sources did not respond). Available sources continue to work.",
     "sourceUnavailable": "The selected CV source is temporarily unavailable. Please try again later.",
     "sourcesUnavailable": "Some CV sources are temporarily unavailable ({n} sources did not respond).",
-    "warming": "Loading CV profiles from resume channels…",
+    "warming": "Showing profiles while statistics are counted…",
     "reset": "Reset filters",
     "country": "Countries",
     "countryAny": "Any country",
@@ -944,7 +960,75 @@
     "workMode": "Work mode",
     "yesterday": "yesterday",
     "hideEmpty": "Hide empty fields",
-    "sourceFilter": "Source"
+    "sourceFilter": "Source",
+    "seniorityIntern": "Intern",
+    "seniorityStaff": "Staff",
+    "seniorityPrincipal": "Principal",
+    "seniorityHead": "Head",
+    "seniorityDirector": "Director",
+    "seniorityVp": "VP",
+    "seniorityChief": "Chief",
+    "empProject": "Project work",
+    "empFreelance": "Freelance",
+    "empVolunteer": "Volunteer",
+    "empSeasonal": "Seasonal",
+    "scheduleShift": "Shift work",
+    "scheduleFlexible": "Flexible schedule",
+    "scheduleDay": "Day shift",
+    "scheduleNight": "Night shift",
+    "scheduleRotational": "Rotational schedule",
+    "contractEmployment": "Employment contract",
+    "contractCivil": "Civil contract",
+    "contractFreelance": "Freelance",
+    "contractContractor": "Contractor",
+    "contractB2b": "B2B",
+    "requirementRequired": "Required",
+    "requirementPreferred": "Preferred",
+    "requirementNotRequired": "Not required",
+    "skillPrototyping": "Prototyping",
+    "languageEnglish": "English",
+    "languageRussian": "Russian",
+    "languageUkrainian": "Ukrainian",
+    "languageRomanian": "Romanian",
+    "languageUzbek": "Uzbek",
+    "languageKazakh": "Kazakh",
+    "languagePolish": "Polish",
+    "languageGeorgian": "Georgian",
+    "languageGerman": "German",
+    "languageFrench": "French",
+    "languageSpanish": "Spanish",
+    "languageChinese": "Chinese",
+    "languageJapanese": "Japanese",
+    "languageBelarusian": "Belarusian",
+    "languagePortuguese": "Portuguese",
+    "languageItalian": "Italian",
+    "languageKorean": "Korean",
+    "languageTurkish": "Turkish",
+    "languageArabic": "Arabic",
+    "languageDutch": "Dutch",
+    "languageCzech": "Czech",
+    "languageSlovak": "Slovak",
+    "languageHungarian": "Hungarian",
+    "languageBulgarian": "Bulgarian",
+    "languageSerbian": "Serbian",
+    "languageCroatian": "Croatian",
+    "languageGreek": "Greek",
+    "languageSwedish": "Swedish",
+    "languageNorwegian": "Norwegian",
+    "languageDanish": "Danish",
+    "languageFinnish": "Finnish",
+    "languageEstonian": "Estonian",
+    "languageLatvian": "Latvian",
+    "languageLithuanian": "Lithuanian",
+    "languageArmenian": "Armenian",
+    "languageAzerbaijani": "Azerbaijani",
+    "languageKyrgyz": "Kyrgyz",
+    "languageTajik": "Tajik",
+    "languageHindi": "Hindi",
+    "languageHebrew": "Hebrew",
+    "salaryFrom": "from",
+    "salaryTo": "up to",
+    "counting": "Showing vacancies while exact totals and statistics are counted…"
   },
   "quizzes": {
     "countryFit": {
@@ -1014,7 +1098,13 @@
         "safety": "Safety",
         "title": "Country indices",
         "unemployment": "Employment",
-        "updated": "Updated"
+        "updated": "Updated",
+        "transportPublic": "Public transport",
+        "transportCar": "Driving conditions",
+        "remoteWork": "Remote work",
+        "commuteTime": "Commute time",
+        "societyInternational": "International community",
+        "langBarrier": "Language barrier"
       },
       "langLevels": {
         "basic": "Basic",
@@ -2409,7 +2499,8 @@
         "fixJson": "Try to repair malformed JSON automatically (quotes/format).",
         "rename": "Rename the selected key (moves the branch).",
         "validate": "Check that the result is valid JSON.",
-        "viewMode": "Choose the display format: JSON or flat keys."
+        "viewMode": "Choose the display format: JSON or flat keys.",
+        "search": "Find a key or value."
       },
       "modals": {
         "addKey": {
@@ -2421,15 +2512,25 @@
           "valueLabel": "Value"
         },
         "delete": {
-          "cancel": "Cancel"
+          "cancel": "Cancel",
+          "title": "Delete this key or block?",
+          "subtitle": "This will be removed from the result: {path}",
+          "confirm": "Delete"
         },
         "rename": {
-          "cancel": "Cancel"
+          "cancel": "Cancel",
+          "title": "Rename key",
+          "confirm": "Rename",
+          "from": "Current key",
+          "to": "New key"
         }
       },
       "viewModes": {
         "flat": "Flat keys",
         "json": "JSON"
+      },
+      "download": {
+        "filename": "merged.json"
       }
     },
     "open": "Open",
@@ -2492,7 +2593,8 @@
         "style": "Style & alignment",
         "textContent": "Text",
         "title": "Full editor",
-        "width": "Width"
+        "width": "Width",
+        "preparing": "Preparing the page…"
       },
       "headline": "Edit PDF files online",
       "page": "Page",
@@ -2558,7 +2660,8 @@
         "replace": "Replace file",
         "singleHelp": "Only one PDF can be uploaded.",
         "start": "Start editing",
-        "title": "Upload PDF"
+        "title": "Upload PDF",
+        "onlyPdf": "Only PDF files can be uploaded."
       },
       "version": "Version"
     },

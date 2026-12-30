@@ -6,6 +6,8 @@ import { stableQueryKey } from "~/utils/stableQueryKey";
 import { useFlatMapFeed } from "~/composables/flats/useFlatMapFeed";
 import { hasOpenModalDialogs } from "~/utils/modalDialog";
 import { selectFlatMapPoints } from "~/utils/flats/mapPoints";
+import { flatGeoEntities, type FlatGeoEntity } from "~/utils/flats/geoEntities";
+import { fetchGeoCity } from "~/composables/flats/useGeoCityCatalog";
 import { mapText, districtLabel } from "~/utils/flats/mapContent";
 import { priceToneFromRatio, type FlatPriceTone } from "~/utils/flats/priceTone";
 import { MIN_SEARCH_RADIUS_M, MAX_SEARCH_RADIUS_M, normalizeSearchCenter, normalizeSearchRadius, type SearchRadiusCenter } from "~/utils/flats/searchRadius";
@@ -65,26 +67,6 @@ interface FlatMapZone {
   lineColor?: string;
   lineColors?: string[];
   boundary?: { type: "Polygon" | "MultiPolygon"; coordinates: unknown } | null;
-}
-
-interface ExtraGeoEntity {
-  id: string;
-  parentId?: string | null;
-  type: string;
-  canonicalName: string;
-  label?: string;
-  center: { lat: number; lng: number };
-  accuracyM?: number;
-  boundary?: FlatMapZone["boundary"];
-  color?: string;
-  mode?: string;
-  routeRefs?: string[];
-  lineColor?: string;
-  lineColors?: string[];
-}
-
-interface ExtraGeoResponse {
-  descendants?: ExtraGeoEntity[];
 }
 
 type ZoneKind = "district" | "microdistrict" | "quartal" | "area" | "metro" | "region";
@@ -216,7 +198,7 @@ const railwayRadiusM = ref(1000);
 const busStationRadiusM = ref(1000);
 
 const selectedDistrictName = ref<string | null>(null);
-const extraGeo = ref<ExtraGeoEntity[]>([]);
+const extraGeo = shallowRef<FlatGeoEntity[]>([]);
 let extraGeoSequence = 0;
 let lastExtraGeoKey = "";
 
@@ -400,12 +382,9 @@ async function loadExtraGeo() {
   lastExtraGeoKey = key;
   const sequence = ++extraGeoSequence;
   try {
-    const data = await $fetch<ExtraGeoResponse>("/flats-geo-city", {
-      params: { country, city, locale: language.value },
-      timeout: 15_000,
-    });
+    const data = await fetchGeoCity(country, city, language.value);
     if (sequence !== extraGeoSequence) return;
-    extraGeo.value = Array.isArray(data?.descendants) ? data.descendants : [];
+    extraGeo.value = flatGeoEntities(data);
   } catch {
     if (sequence === extraGeoSequence) extraGeo.value = [];
   }
@@ -416,7 +395,7 @@ function safeColor(value: string | undefined, fallback: string): string {
   return /^#[0-9a-f]{3,8}$/i.test(color) ? color : fallback;
 }
 
-function zoneFromExtra(entity: ExtraGeoEntity, fallback: string): FlatMapZone {
+function zoneFromExtra(entity: FlatGeoEntity, fallback: string): FlatMapZone {
   return {
     id: entity.id,
     parentId: entity.parentId ?? null,

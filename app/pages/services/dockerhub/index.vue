@@ -6,6 +6,7 @@ import {useScrollableTabs} from "~/composables/ui/useScrollableTabs";
 import {useDockerAliases} from "~/composables/dockerHub/useDockerAliases";
 import {useDockerSimpleSearch} from "~/composables/dockerHub/useDockerSimpleSearch";
 import {useDockerResolve} from "~/composables/dockerHub/useDockerResolve";
+import {useToolDraft} from "~/composables/services/useToolDraft";
 import type {DockerVariantPreset} from "~/types/dockerHub";
 
 const {t} = useI18n();
@@ -87,6 +88,31 @@ const {
   run: runAdvancedSearch,
   choose: chooseAdvancedTag,
 } = useDockerResolve(repo, selectedTag, resetAliases);
+
+useToolDraft({
+  storageKey: "services:dockerhub:v1",
+  scope: "session",
+  capture: () => ({
+    repo: repo.value,
+    query: simpleQuery.value,
+    sort: simpleSort.value,
+    results: simpleResults.value,
+    major: major.value,
+    variant: variant.value,
+    resolved: resolveResult.value,
+    tag: selectedTag.value,
+  }),
+  restore: (draft) => {
+    if (draft.repo) repo.value = draft.repo;
+    simpleQuery.value = draft.query ?? "";
+    if (draft.sort) simpleSort.value = draft.sort;
+    simpleResults.value = draft.results ?? [];
+    if (draft.major) major.value = draft.major;
+    if (draft.variant !== undefined) variant.value = draft.variant;
+    resolveResult.value = draft.resolved ?? null;
+    selectedTag.value = draft.tag ?? null;
+  },
+});
 </script>
 
 <template>

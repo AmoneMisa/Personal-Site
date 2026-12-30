@@ -13,6 +13,7 @@ import SearchFilterBlocks from "~/components/search/SearchFilterBlocks.vue";
 import SearchAdvancedFilters from "~/components/search/SearchAdvancedFilters.vue";
 import SearchSourceTabs from "~/components/search/SearchSourceTabs.vue";
 import SearchEmptyState from "~/components/search/SearchEmptyState.vue";
+import SearchLoadError from "~/components/search/SearchLoadError.vue";
 import AtsPanel from "~/components/jobs/AtsPanel.vue";
 import RecentlyViewed from "~/components/jobs/RecentlyViewed.vue";
 import StatsPanel from "~/components/jobs/StatsPanel.vue";
@@ -796,10 +797,10 @@ onBeforeUnmount(() => {
     </SearchFilterPanel>
 
     <div class="jobs__results-toolbar">
-      <p v-if="failed" class="jobs__error">{{ t("error") }}</p>
+      <SearchLoadError v-if="failed" class="jobs__error" :message="t('error')" :stale="displayedJobs.length > 0" @retry="load(1)" />
       <p v-else-if="warming && savedView === 'active'" class="jobs__warming" role="status" aria-live="polite">
         <span class="jobs__warming-dot" aria-hidden="true"></span>
-        {{ t("warming", { loaded: loadedSourceCount, pending: pendingSourceCount }) }}
+        {{ pendingSourceCount ? t("warming", { loaded: loadedSourceCount, pending: pendingSourceCount }) : t("counting") }}
       </p>
       <p v-else class="jobs__count text-muted">{{ t("jobsFound", { n: displayedTotal }) }}</p>
       <UiSortSelect

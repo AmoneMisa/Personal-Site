@@ -3,13 +3,17 @@ import type { HiringCvProfile, HiringFeedResult, HiringStatistics } from "~/type
 import { safeFetch } from "~/utils/safeFetch";
 import { useLatestRequest } from "~/composables/search/useLatestRequest";
 import { useFeedPolling } from "~/composables/search/useFeedPolling";
+import { createFeedSnapshots } from "~/utils/search/feedSnapshot";
+
+const snapshots = createFeedSnapshots<HiringFeedResult>({ storageKey: "hiring:last-feed:v1" });
 
 export function useHiringFeed() {
   const { locale } = useI18n();
   const profiles = ref<HiringCvProfile[]>([]);
   const total = ref(0);
   const statistics = ref<HiringStatistics | null>(null);
-  const loading = ref(false);
+  // Nothing is fetched during SSR, so the honest first state is "loading".
+  const loading = ref(true);
   const loadingMore = ref(false);
   const filtersPending = ref(false);
   const warming = ref(false);
@@ -21,10 +25,37 @@ export function useHiringFeed() {
     onWarmPoll: (params) => { void loadFeed(params, { background: true }); },
   });
 
+  function applyResult(data: HiringFeedResult, append = false) {
+    const nextProfiles = data.profiles || [];
+    profiles.value = append
+      ? [...new Map([...profiles.value, ...nextProfiles].map((item) => [item.id, item])).values()]
+      : nextProfiles;
+    total.value = data.count ?? profiles.value.length;
+    statistics.value = data.statistics || null;
+    sourceErrors.value = data.sourceErrors || [];
+    if (data.rates && typeof data.rates === "object") usdRates.value = data.rates;
+    warming.value = !!data.warming;
+  }
+
   async function loadFeed(params: Record<string, string>, options: { append?: boolean; background?: boolean } = {}): Promise<HiringFeedResult | undefined> {
     const append = !!options.append;
     const background = !!options.background;
     if (!append && !background && !(await polling.debounceFilterRequest())) return undefined;
+
+    const feedParams = { ...params, locale: String(locale.value) };
+    const snapshot = !append && !background ? snapshots.read(feedParams) : undefined;
+    if (snapshot) {
+      requests.cancelPending();
+      polling.cancelWarmPoll();
+      polling.rememberWarmParams({ ...params });
+      applyResult(snapshot.data);
+      failed.value = false;
+      loading.value = false;
+      loadingMore.value = false;
+      filtersPending.value = false;
+      if (!snapshot.fresh) void loadFeed(params, { background: true });
+      return snapshot.data;
+    }
 
     const requestId = requests.next();
     if (!append) polling.rememberWarmParams({ ...params });
@@ -35,23 +66,19 @@ export function useHiringFeed() {
       failed.value = false;
     }
 
-    const { data, error } = await safeFetch<HiringFeedResult>("/hiring-feed", { params: { ...params, locale: String(locale.value) }, signal: requests.signal() });
+    const { data, error } = await safeFetch<HiringFeedResult>("/hiring-feed", { params: feedParams, signal: requests.signal() });
     if (!requests.isLatest(requestId)) return undefined;
     if (error || !data || data.error) {
       if (!background) {
-        failed.value = !profiles.value.length;
+        // Said out loud even when older profiles stay on screen: they may not
+        // match the filters the visitor has just changed.
+        failed.value = true;
         sourceErrors.value = [];
       }
     } else {
-      const nextProfiles = data.profiles || [];
-      profiles.value = append
-        ? [...new Map([...profiles.value, ...nextProfiles].map((item) => [item.id, item])).values()]
-        : nextProfiles;
-      total.value = data.count ?? profiles.value.length;
-      statistics.value = data.statistics || null;
-      sourceErrors.value = data.sourceErrors || [];
-      if (data.rates && typeof data.rates === "object") usdRates.value = data.rates;
-      warming.value = !!data.warming;
+      applyResult(data, append);
+      failed.value = false;
+      if (!append && !data.warming) snapshots.write(feedParams, data);
     }
     if (!background) {
       loading.value = false;

@@ -8,6 +8,7 @@ import {
   findPlatformSharedCandidate,
   findPlatformSharedJob,
 } from '../utils/backendPlatformShareLookup'
+import { SwrCache } from '../utils/swrCache'
 import { renderShareOgPng, type ShareOgCard, type ShareOgKind } from '../utils/shareOgImage'
 
 const FALLBACK: Record<ShareOgKind, ShareOgCard> = {
@@ -33,6 +34,16 @@ const FALLBACK: Record<ShareOgKind, ShareOgCard> = {
     description: 'Apartment and house listings with detailed filters.',
   },
 }
+
+// Rendering takes ~0.2 s of CPU and messengers ask for the same card several
+// times in a row, so finished cards are kept (up to ~25 MB) and concurrent
+// renders are capped.
+const cards = new SwrCache<Buffer>({
+  maxEntries: 100,
+  freshMs: 60 * 60_000,
+  staleMs: 24 * 60 * 60_000,
+  maxPending: 8,
+})
 
 function queryText(value: unknown, max = 512): string {
   return String(Array.isArray(value) ? value[0] : value || '').trim().slice(0, max)
@@ -74,9 +85,11 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const artwork = await useStorage('assets:server').getItemRaw<Uint8Array>('og/ocean.jpg')
-  if (!artwork) throw createError({ statusCode: 500, statusMessage: 'Share artwork unavailable' })
-  const png = await renderShareOgPng(card, artwork)
+  const { data: png } = await cards.get(JSON.stringify([card.kind, card.title, card.description]), async () => {
+    const artwork = await useStorage('assets:server').getItemRaw<Uint8Array>('og/ocean.jpg')
+    if (!artwork) throw createError({ statusCode: 500, statusMessage: 'Share artwork unavailable' })
+    return renderShareOgPng(card, artwork)
+  })
   setResponseHeader(event, 'Content-Type', 'image/png')
   setResponseHeader(event, 'Content-Length', png.length)
   setResponseHeader(event, 'Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400')

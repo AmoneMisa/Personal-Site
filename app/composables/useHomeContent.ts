@@ -27,8 +27,6 @@ export const TOOLS = [
   "REST API", "Git", "Docker", "GitLab CI/CD", "PostgreSQL", "Jira", "Confluence",
 ];
 
-export const EMOJI = { shark: "1f988", cat: "1f63b" };
-
 // The homepage copy lives in i18n/locales/*.json under `home`, so a translator
 // has one place to work and the text is not split between the locale files and
 // this module. The shape below mirrors that namespace.

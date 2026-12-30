@@ -13,6 +13,7 @@ import SearchPresetDialog from "~/components/search/SearchPresetDialog.vue";
 import SearchShareDialog from "~/components/search/SearchShareDialog.vue";
 import SearchSourceTabs from "~/components/search/SearchSourceTabs.vue";
 import SearchEmptyState from "~/components/search/SearchEmptyState.vue";
+import SearchLoadError from "~/components/search/SearchLoadError.vue";
 import { useHiringFilters } from "~/composables/hiring/useHiringFilters";
 import { useHiringFilterBlocks } from "~/composables/hiring/useHiringFilterBlocks";
 import { useHiringFeed } from "~/composables/hiring/useHiringFeed";
@@ -570,7 +571,10 @@ onMounted(async () => {
   defaultCountry.value = regionalSearchCountry();
   loadPersonalState();
   applyQueryParams(route.query);
-  await loadMeta();
+  // The feed only needs the metadata when no country is chosen yet, because that
+  // is where the default comes from. Otherwise both requests go out together.
+  const metaReady = loadMeta();
+  if (!countries.value.length) await metaReady;
   if (queryString(route.query.shared) === "1") {
     showAdvanced.value = true;
     sharedLinkOpened.value = true;
@@ -667,7 +671,7 @@ onBeforeUnmount(() => {
     </SearchFilterPanel>
 
     <div class="hiring__results-toolbar">
-      <p v-if="failed" class="hiring__error">{{ t("error") }}</p>
+      <SearchLoadError v-if="failed" class="hiring__error" :message="t('error')" :stale="displayedProfiles.length > 0" @retry="load(false)" />
       <p v-else-if="hasSourceWarning" class="hiring__source-warning">
         {{ t(sourceWarningKey, { n: relevantSourceErrors.length }) }}
       </p>

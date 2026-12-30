@@ -122,6 +122,10 @@ Rollback manifests likewise contain only the frontend/backend image revisions.
 
 ## Environment
 
+`db.env` is read by Compose only. `docker-compose.yml` lists the settings each
+container receives, so credentials of other services stay out of the site; add a
+new variable there as well as in `.env.example`.
+
 The important cross-service settings are:
 
 ```env
