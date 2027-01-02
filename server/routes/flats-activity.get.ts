@@ -1,4 +1,5 @@
 import { FLAT_API_URL } from '../flats/feedLookup'
+import { requestClientIp } from '../utils/requestClientIp'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -9,9 +10,13 @@ export default defineEventHandler(async (event) => {
     || (before != null && !/^\d{1,19}$/.test(before))) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid activity query' })
   }
+  // The backend rate-limits this per client IP; without the browser's address
+  // every visitor arrives from this server and they share one budget.
+  const ip = requestClientIp(event)
+  const headers: Record<string, string> = ip !== 'unknown' ? { 'X-Forwarded-For': ip } : {}
   try {
     const result = await $fetch(`${FLAT_API_URL}/api/listing/by-public-id/${publicId}/${section}`, {
-      params: before ? { before } : {}, timeout: 10_000, retry: 0,
+      params: before ? { before } : {}, headers, timeout: 10_000, retry: 0,
     })
     setResponseHeader(event, 'Cache-Control', 'public, max-age=30')
     return result
